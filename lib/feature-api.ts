@@ -1,3 +1,4 @@
+import {youChannelsApi} from './you-channels-api';
 import {callApi} from './call-api';
 import {musicApi} from './music-api';
 import {videoDetailsSchema} from './video-details';
@@ -64,6 +65,7 @@ export async function featureApi(
 ): Promise<Response | undefined> {
   const sql = db(),
     route = path.join("/");
+  const channelResponse=await youChannelsApi(req,path,input,userId);if(channelResponse)return channelResponse;
   const musicResponse=await musicApi(req,path,input,userId);if(musicResponse)return musicResponse;
   const pinsResponse=await messagePinsApi(req,path,input,userId);if(pinsResponse)return pinsResponse;
   const gifResponse=await gifLibraryApi(req,path,input,userId);if(gifResponse)return gifResponse;
@@ -201,7 +203,7 @@ export async function featureApi(
         else {
           const [visible] =
             await sql`SELECT 1 FROM posts p WHERE p.attachments @> ${sql.json([{ id: uploadId }])}::jsonb AND telejka_can_view(p.user_id,${userId}::uuid)
-          UNION ALL SELECT 1 FROM comments c JOIN posts p ON p.id=c.post_id WHERE c.attachments @> ${sql.json([{ id: uploadId }])}::jsonb AND telejka_can_view(p.user_id,${userId}::uuid) AND telejka_can_view(c.user_id,${userId}::uuid) UNION ALL SELECT 1 FROM channel_posts cp WHERE cp.attachments @> ${sql.json([{ id: uploadId }])}::jsonb UNION ALL SELECT 1 FROM profile_music m JOIN users u ON u.id=m.user_id WHERE m.upload_id=${uploadId} AND telejka_can_view(u.id,${userId}::uuid) UNION ALL SELECT 1 FROM music_releases mr LEFT JOIN music_tracks mt ON mt.release_id=mr.id WHERE (mr.cover_id=${uploadId} OR mt.upload_id=${uploadId}) AND telejka_can_view(mr.owner_id,${userId}::uuid) UNION ALL SELECT 1 FROM gif_library g WHERE g.upload_id=${uploadId} LIMIT 1`;
+          UNION ALL SELECT 1 FROM comments c JOIN posts p ON p.id=c.post_id WHERE c.attachments @> ${sql.json([{ id: uploadId }])}::jsonb AND telejka_can_view(p.user_id,${userId}::uuid) AND telejka_can_view(c.user_id,${userId}::uuid) UNION ALL SELECT 1 FROM channel_posts cp WHERE cp.attachments @> ${sql.json([{ id: uploadId }])}::jsonb UNION ALL SELECT 1 FROM profile_music m JOIN users u ON u.id=m.user_id WHERE m.upload_id=${uploadId} AND telejka_can_view(u.id,${userId}::uuid) UNION ALL SELECT 1 FROM music_releases mr LEFT JOIN music_tracks mt ON mt.release_id=mr.id WHERE (mr.cover_id=${uploadId} OR mt.upload_id=${uploadId}) AND telejka_can_view(mr.owner_id,${userId}::uuid) UNION ALL SELECT 1 FROM uploads v JOIN posts p ON p.attachments @> jsonb_build_array(jsonb_build_object('id',v.id::text)) WHERE v.video_data->'audioTracks' @> ${sql.json([{uploadId}])}::jsonb AND telejka_can_view(p.user_id,${userId}::uuid) UNION ALL SELECT 1 FROM gif_library g WHERE g.upload_id=${uploadId} LIMIT 1`;
           if (!visible) throw new FeatureError(404, "Файл недоступен.");
         }
       }
@@ -231,7 +233,12 @@ export async function featureApi(
     if(req.method==='POST'&&path[2]==='video-details'){
       if(!file.ready||file.chat_id||!String(file.mime).startsWith('video/'))throw new FeatureError(400,'Видео недоступно для обработки.');
       const details=videoDetailsSchema.parse(input);
-      await sql`UPDATE uploads SET video_data=${sql.json(details)} WHERE id=${uploadId}`;
+      await sql.begin(async tx=>{
+        const ids=(details.audioTracks||[]).map(t=>t.uploadId);
+        if(new Set(ids).size!==ids.length)throw new FeatureError(400,'Дорожка указана дважды.');
+        if(ids.length){const rows=await tx`SELECT id FROM uploads WHERE id IN ${tx(ids)} AND owner_id=${userId} AND ready=true AND chat_id IS NULL AND mime LIKE 'audio/%' FOR UPDATE`;if(rows.length!==ids.length)throw new FeatureError(400,'Аудиодорожки недоступны.');await tx`UPDATE uploads SET published=true WHERE id IN ${tx(ids)}`;}
+        await tx`UPDATE uploads SET video_data=${tx.json(details)} WHERE id=${uploadId}`;
+      });
       return reply({ok:true});
     }
     if (req.method === "POST" && path[2] === "complete") {

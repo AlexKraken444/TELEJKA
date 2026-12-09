@@ -119,6 +119,15 @@ test(
       accounts.push({ id: res.body.id, cookie: res.cookie.split(";")[0] });
     }
     const [alice, bob, vera, outsider] = accounts;
+    const channelData={name:'Канал Алисы',description:'Видео об искусстве',avatar:null,color:'#438458'};
+    assert.equal((await request('you-channels/'+alice.id,'POST',channelData,bob.cookie)).status,403);
+    assert.equal((await request('you-channels/'+alice.id,'POST',channelData,alice.cookie)).body.name,'Канал Алисы');
+    const channelSub=await request('you-channels/'+alice.id+'/subscribe','POST',{},bob.cookie);
+    assert.equal(channelSub.status,200,JSON.stringify(channelSub.body));assert.equal(channelSub.body.subscribers,1);
+    assert.equal((await request('you-channels/'+alice.id+'/subscribe','POST',{},bob.cookie)).body.subscribers,1);
+    assert.equal((await request('you-channels','GET',undefined,bob.cookie)).body[0].name,'Канал Алисы');
+    assert.equal((await request('you-channels/'+alice.id+'/subscribe','DELETE',{},bob.cookie)).body.subscribers,0);
+
     // MUSIC releases and playlists use the same authenticated users.
     const musicFiles=[];
     for(const mime of ['image/png','audio/mpeg','audio/mpeg']){
@@ -1538,6 +1547,14 @@ test(
     assert.deepEqual((await request('uploads/'+vid,'GET',undefined,alice.cookie)).body.videoData,vd);
     assert.equal((await request('uploads/'+vid,'GET',undefined,bob.cookie)).status,404);
     const vp=await request('posts','POST',{body:'Видео тест',attachmentIds:[vid]},alice.cookie);assert.equal(vp.status,201,JSON.stringify(vp.body));
+
+    const dubUpload=await request('uploads','POST',{name:'English.mp3',mime:'audio/mpeg',size:1,music:true},alice.cookie);assert.equal(dubUpload.status,201);
+    const dubId=dubUpload.body.id;await request('uploads/'+dubId+'/0','POST',{data:'YQ=='},alice.cookie);await request('uploads/'+dubId+'/complete','POST',{},alice.cookie);
+    const multilingual={...vd,subtitleTracks:[{language:'en',label:'English',segments:[{start:0,end:1,text:'Hello'}]}],audioTracks:[{language:'en',label:'English',uploadId:dubId}]};
+    assert.equal((await request('uploads/'+vid+'/video-details','POST',multilingual,alice.cookie)).status,200);
+    assert.deepEqual((await request('uploads/'+vid,'GET',undefined,alice.cookie)).body.videoData,multilingual);
+    assert.equal((await request('uploads/'+dubId,'GET',undefined,outsider.cookie)).status,200);
+    assert.equal((await request('uploads/'+vid+'/video-details','POST',{...multilingual,audioTracks:[{language:'en',label:'English',uploadId:musicFiles[0]}]},alice.cookie)).status,400);
     const byCategory=await request('posts?videos=true&category='+encodeURIComponent('Обучение'),'GET',undefined,alice.cookie);assert.ok(byCategory.body.some((p:any)=>p.attachments.some((a:any)=>a.id===vid)));
     const gifUpload=await request('uploads','POST',{name:'Тест.gif',mime:'image/gif',size:gifBytes.length,chatId:null},alice.cookie);
     assert.equal(gifUpload.status,201);

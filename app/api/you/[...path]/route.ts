@@ -10,7 +10,7 @@ async function handle(req:NextRequest,ctx:{params:Promise<{path:string[]}>}){
   if(!token||!/^[a-f0-9]{64}$/.test(token))return NextResponse.json({error:'Сначала войдите в TELEJKA.'},{status:401});
   const result=NextResponse.json({ok:true});result.cookies.set('youtelejka_session',token,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:31536000});return result;
  }
- if(!['auth','me','posts','uploads','gifs','users','follows'].includes(path[0]))return NextResponse.json({error:'Не найдено'},{status:404});
+ if(!['you-channels','auth','me','posts','uploads','gifs','users','follows'].includes(path[0]))return NextResponse.json({error:'Не найдено'},{status:404});
  const reader=req.body?.getReader(),chunks:Uint8Array[]=[];let size=0;
  if(reader){try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>450000){await reader.cancel();return NextResponse.json({error:'Запрос слишком большой'},{status:413})}chunks.push(value)}}finally{reader.releaseLock()}}
  const headers=new Headers({'Content-Type':'application/json'});const session=req.cookies.get('youtelejka_session')?.value;if(session&&/^[a-f0-9]{64}$/.test(session))headers.set('Cookie','telejka_session='+session);

@@ -128,10 +128,12 @@ export function AuthScreen() {
                 <button
                   type="button"
                   className="icon-button"
+                  aria-pressed={show}
+                  title={show ? "Скрыть пароль" : "Показать пароль"}
                   aria-label={show ? "Скрыть пароль" : "Показать пароль"}
                   onClick={() => setShow(!show)}
                 >
-                  {show ? <EyeOff size={18} /> : <Eye size={18} />}
+                  {show ? <Eye size={18} /> : <EyeOff size={18} />}
                 </button>
               </div>
             </label>

@@ -122,7 +122,7 @@ export async function uploadFiles(
         name: chatId ? "encrypted" : file.name.slice(0, 160),
         mime: chatId ? "application/octet-stream" : file.type,
         size: data.byteLength,
-        music: !chatId && window.location.pathname.startsWith('/music'),
+        music: !chatId && (window.location.pathname.startsWith('/music') || window.location.pathname.startsWith('/youtelejka')),
         voice: !!chatId && file.name.startsWith("Голосовое-"),
         chatId,
       },
