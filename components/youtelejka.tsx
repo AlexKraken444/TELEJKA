@@ -24,6 +24,7 @@ import { uploadFiles, loadAttachment, type Attachment } from "./media";
 import { VideoComments } from "./video-feed";
 import { useVideoAmbient } from "./use-video-ambient";
 export function YouTelejka() {
+  const [uploadNotice, setUploadNotice] = useState("");
   const [user, setUser] = useState<User | null>(null),
     [checking, setChecking] = useState(true),
     [error, setError] = useState(""),
@@ -366,13 +367,15 @@ export function YouTelejka() {
         {upload && (
           <VideoUpload
             onClose={() => setUpload(false)}
-            onPosted={() => {
+            onPosted={(notice) => {
               setUpload(false);
               home();
               void load();
+              setUploadNotice(notice || "Видео опубликовано.");
             }}
           />
         )}
+        {uploadNotice && <p role="status">{uploadNotice}<button type="button" aria-label="Закрыть уведомление" onClick={() => setUploadNotice("")}>×</button></p>}
         {selected ? (
           <>
             <button

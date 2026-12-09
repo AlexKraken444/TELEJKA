@@ -197,12 +197,14 @@ export function LanguageEditor({
   onChange,
   onSave,
   onBusy,
+  allowAudio = true,
   disabled = false,
 }: {
   value: VideoDetails;
   onChange: (v: VideoDetails) => void;
   onSave?: (v: VideoDetails) => Promise<void>;
   onBusy?: (busy: boolean) => void;
+  allowAudio?: boolean;
   disabled?: boolean;
 }) {
   const [language, setLanguage] = useState("ru"),
@@ -239,7 +241,7 @@ export function LanguageEditor({
   }
   return (
     <section className="you-language-editor">
-      <h3>Субтитры и озвучка</h3>
+      <h3>{allowAudio ? "Дополнительные языки" : "Свои субтитры — необязательно"}</h3>
       <fieldset disabled={disabled || busy}>
         <div className="you-form-row">
           <label>
@@ -292,8 +294,8 @@ export function LanguageEditor({
         >
           Добавить субтитры
         </button>
-        <label>
-          Озвучка для выбранного языка
+        {allowAudio && <><label>
+          Дополнительная озвучка для выбранного языка (необязательно)
           <input
             type="file"
             accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/webm"
@@ -336,7 +338,7 @@ export function LanguageEditor({
         <small>
           Дорожка должна начинаться с того же момента и совпадать по
           длительности с видео.
-        </small>
+        </small></>}
         <ul>
           {value.subtitleTracks?.map((t, i) => (
             <li key={"s" + i}>
@@ -403,7 +405,7 @@ export function VideoUpload({
   onPosted,
 }: {
   onClose: () => void;
-  onPosted: () => void;
+  onPosted: (notice?: string) => void;
 }) {
   const [title, setTitle] = useState(""),
     [category, setCategory] =
@@ -447,14 +449,6 @@ export function VideoUpload({
         summary: "",
         language: "",
       };
-      if (automatic && !skip) {
-        setStatus("Распознаём речь…");
-        details = await processVideo(id, "transcribe", category);
-        if (details.segments.length) {
-          setStatus("TELEJKA AI готовит пересказ…");
-          details = await processVideo(id, "summary");
-        }
-      }
       await api("uploads/" + id + "/video-details", "POST", {
         ...details,
         category,
@@ -466,7 +460,20 @@ export function VideoUpload({
         body: title,
         attachmentIds: files.map((f) => f.id),
       });
-      onPosted();
+      let notice = "Видео опубликовано.";
+      if (automatic && !skip) {
+        try {
+          setStatus("Видео опубликовано. Распознаём речь из видео…");
+          details = await processVideo(id, "transcribe", category);
+          if (details.segments.length) {
+            setStatus("Видео опубликовано. TELEJKA AI готовит пересказ…");
+            await processVideo(id, "summary");
+          }
+        } catch (e) {
+          notice = "Видео опубликовано с исходным звуком. Автосубтитры или пересказ пока недоступны: " + errorText(e);
+        }
+      }
+      onPosted(notice);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -506,7 +513,7 @@ export function VideoUpload({
         </select>
       </label>
       <label>
-        Видео
+        Видео (до 25 МБ, со своим звуком)
         <input
           required
           disabled={busy}
@@ -529,6 +536,7 @@ export function VideoUpload({
           }}
         />
       </label>
+      <small>Звук берётся из самого видео. Загружать отдельную озвучку не нужно.</small>
       <label>
         Обложка
         <input
@@ -570,8 +578,9 @@ export function VideoUpload({
         </small>
       )}
       <details>
-        <summary>Свои субтитры и аудиодорожки</summary>
+        <summary>Свои субтитры (необязательно)</summary>
         <LanguageEditor
+          allowAudio={false}
           value={languages}
           onChange={setLanguages}
           onBusy={setLanguagesBusy}
