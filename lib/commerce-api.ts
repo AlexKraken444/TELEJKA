@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "./db";
 import { FeatureError } from "./api-error";
-import { canManageVerification } from "./verification";
+import { isOwner, canManageVerification } from "./verification";
 import { scheduleMessagePush } from "./push-api";
 
 const reply = (value: unknown) =>
@@ -64,7 +64,7 @@ export async function commerceApi(
       })
       .strict()
       .parse(input);
-    const unlimited = await canManageVerification(userId);
+    const unlimited = await isOwner(userId);
     const result = await sql.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(847291064)`;
       const [old] =
@@ -230,7 +230,7 @@ export async function commerceApi(
       })
       .strict()
       .parse(input);
-    const unlimited = await canManageVerification(userId);
+    const unlimited = await isOwner(userId);
     let encoded: string;
     try {
       encoded = (

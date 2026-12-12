@@ -1545,6 +1545,11 @@ test(
     assert.equal((await request(channelPath,'DELETE',undefined,bob.cookie)).status,403);
     assert.equal((await request(channelPath,'DELETE',undefined,alice.cookie)).status,200);
 
+    await db.query('INSERT INTO telejka_auth.site_admins(user_id) VALUES($1)',[bob.id]);
+    assert.equal((await request('me','GET',undefined,bob.cookie)).body.can_manage_verification,true);
+    assert.equal((await request('rewards','GET',undefined,bob.cookie)).body.unlimited,false);
+    assert.equal((await request('me','GET',undefined,alice.cookie)).body.can_manage_verification,true);
+    assert.equal((await request('me','GET',undefined,outsider.cookie)).body.can_manage_verification,false);
     // Shared GIFs survive deletion of the post that uses them; PLUS is enforced server-side.
     const gifBytes=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
     const videoUpload=await request('uploads','POST',{name:'Test.mp4',mime:'video/mp4',size:1,chatId:null},alice.cookie);

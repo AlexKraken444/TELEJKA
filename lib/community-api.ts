@@ -3,7 +3,7 @@ import {discountStatus,spinDiscount} from './subscription-discount';
 import {commerceApi} from './commerce-api';
 import {channelsApi} from './channels-api';
 import {economyApi} from './economy-api';
-import { canManageVerification } from "./verification";
+import { isOwner } from "./verification";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "./db";
@@ -53,7 +53,7 @@ async function walletStatus(userId: string) {
   return {
     ...w,
     balance: Number(w.balance)<=Number.MAX_SAFE_INTEGER?Number(w.balance):w.balance,
-    unlimited: await canManageVerification(userId),
+    unlimited: await isOwner(userId),
     quest,
     discount: await discountStatus(userId),
     quest_reward: 30,
@@ -155,7 +155,7 @@ export async function communityApi(
   if ((route === "plus/buy" || route === "mini/buy") && req.method === "POST") {
     const { requestId } = z.object({ requestId: uuid }).strict().parse(input);
     const tier=route.startsWith("mini")?"mini":"plus",basePrice=tier==="mini"?150:1000;
-    const unlimited = await canManageVerification(userId);
+    const unlimited = await isOwner(userId);
     await sql.begin(async (tx) => {
       await tx`INSERT INTO wallets(user_id) VALUES(${userId}) ON CONFLICT DO NOTHING`;
       const [wallet] =

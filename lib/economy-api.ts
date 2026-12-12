@@ -3,14 +3,14 @@ import {NextRequest,NextResponse} from 'next/server';
 import {z} from 'zod';
 import {db} from './db';
 import {FeatureError} from './api-error';
-import {canManageVerification} from './verification';
+import {isOwner} from './verification';
 import {pickPrize} from './prizes';
 const id=z.uuid(),priceSchema=z.number().int().min(1).max(1000000000000);
 const reply=(value:unknown)=>NextResponse.json(value,{headers:{'Cache-Control':'no-store'}});
 export async function economyApi(req:NextRequest,path:string[],input:Record<string,unknown>,userId:string){
  const route=path.join('/'),sql=db();
  if(!['economy','market','rewards/spin'].includes(route)&&!['market','inventory'].includes(path[0]))return;
- const unlimited=await canManageVerification(userId);
+ const unlimited=await isOwner(userId);
  if(route==='economy'&&req.method==='GET'){
   const items=await sql`SELECT i.*,(SELECT id FROM market_listings WHERE item_id=i.id AND status='open') listing_id FROM reward_items i WHERE owner_id=${userId} AND NOT consumed ORDER BY created_at DESC LIMIT 200`;
   const [wallet]=await sql`SELECT trunc(balance)::text balance FROM wallets WHERE user_id=${userId}`;
