@@ -79,7 +79,7 @@ async function boundedBody(req: NextRequest) {
 }
 async function proxyToSharedBackend(req: NextRequest, path: string[]) {
   const headers = new Headers();
-  for (const name of ["content-type"]) {
+  for (const name of ["content-type","range"]) {
     const value = req.headers.get(name);
     if (value) headers.set(name, value);
   }
@@ -105,6 +105,11 @@ async function proxyToSharedBackend(req: NextRequest, path: string[]) {
     "Cache-Control": "no-store",
     "Content-Type": upstream.headers.get("content-type") || "application/json",
   });
+  if(path[0]==='sites')for(const key of ['content-range','accept-ranges','x-content-type-options','content-length']){
+    const value=upstream.headers.get(key)
+    if(value && upstream.headers.has('accept-ranges'))responseHeaders.set(key,value)
+    if(key==='content-range'&&value)responseHeaders.set(key,value)
+  }
   const setCookie = upstream.headers.get("set-cookie");
   const retry = upstream.headers.get("retry-after");
   if (retry) responseHeaders.set("retry-after", retry);

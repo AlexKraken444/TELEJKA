@@ -1574,9 +1574,18 @@ test(
     assert.equal((await saveSite(alice.cookie,'save',true)).status,200);
     assert.equal((await request('sites/public/test-site')).status,404);
     assert.equal((await saveSite(bob.cookie,'publish')).status,409);
+    const clip={kind:'video',mediaId:vid,text:'Clip',url:'',align:'left'};
+    const sound={...clip,kind:'audio',mediaId:dubId};site.blocks.push(clip,sound);
+    assert.equal((await request('sites/public/video/'+vid)).status,404);
     assert.equal((await saveSite(alice.cookie,'publish')).status,200);
     assert.equal((await request('sites/public/test-site')).body.title,'Test');
+    for(const file of [clip,sound]){
+      const res=await fetch(origin+'/api/sites/public/'+file.kind+'/'+file.mediaId,{headers:{Range:'bytes=0-0'}});
+      assert.equal(res.status,206);
+      assert.equal((await res.arrayBuffer()).byteLength,1);
+    }
     assert.equal((await saveSite(alice.cookie,'hide')).status,200);
+    assert.equal((await request('sites/public/audio/'+dubId)).status,404);
     assert.equal((await request('sites/public/test-site')).status,404);
     const largeVideo = await request('uploads','POST',{name:'Large.mp4',mime:'video/mp4',size:120*1024*1024},outsider.cookie);
     assert.equal(largeVideo.status,201,JSON.stringify(largeVideo.body));

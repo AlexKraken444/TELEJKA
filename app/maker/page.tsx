@@ -5,9 +5,10 @@ import type {Site} from '@/lib/sites'
 import {api,errorText} from '@/components/shared'
 import {SiteView} from '@/components/site-view'
 import {uploadFiles} from '@/components/media'
+import {formats} from '@/lib/site-formats'
 import './maker.css'
 const empty:Site={title:'Мой сайт',bg:'#faf9f4',ink:'#192921',accent:'#38694e',blocks:[]}
-const kinds={title:'Заголовок',text:'Текст',image:'Фото / GIF',button:'Кнопка',line:'Линия'}
+const kinds={title:'Заголовок',text:'Текст',image:'Фото / GIF',audio:'Аудио',video:'Видео',button:'Кнопка',line:'Линия'}
 type Block=Site['blocks'][number]
 export default function Maker(){
  const [doc,set]=useState(empty),[key,slug]=useState(''),[saved,lock]=useState(false),[busy,wait]=useState(false),[preview,show]=useState(false),[msg,say]=useState(''),[list,all]=useState<{slug:string,title:string,published:boolean}[]>([])
@@ -28,14 +29,17 @@ export default function Maker(){
  {doc.blocks.map((b,i)=>{function patch(p:Partial<Block>){update(doc.blocks.map((v,j)=>j===i?{...v,...p}:v))}function move(j:number){const a=[...doc.blocks];a.splice(i,1);a.splice(j,0,b);update(a)}
  return <section key={i}><div><strong>{kinds[b.kind]}</strong><button aria-label="Выше" disabled={!i} onClick={()=>move(i-1)}><ArrowUp size={15}/></button><button aria-label="Ниже" disabled={i===doc.blocks.length-1} onClick={()=>move(i+1)}><ArrowDown size={15}/></button><button aria-label="Удалить блок" onClick={()=>update(doc.blocks.filter((_,j)=>i!==j))}><Trash2 size={15}/></button></div>
  {b.kind!=='line'&&<><textarea aria-label={kinds[b.kind]} value={b.text} onChange={e=>patch({text:e.target.value})}/><select aria-label="Выравнивание" value={b.align} onChange={e=>patch({align:e.target.value as Block['align']})}><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select></>}
- {b.kind==='image'&&<label className="maker-file">{b.imageId||b.url?'Заменить изображение':'Выбрать фото или GIF'}
- <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={async e=>{
+ {(b.kind==='image'||b.kind==='audio'||b.kind==='video')&&<label className="maker-file">{b.imageId||b.url||b.mediaId?'Заменить файл':'Выбрать файл'}
+ <input type="file" accept={formats[b.kind].join(',')} onChange={async e=>{
  const file=e.target.files?.[0];e.target.value='';if(!file)return
- if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)||!file.size||file.size>25*1024*1024){say('Выберите JPG, PNG, WebP или GIF до 25 МБ.');return}
- wait(true);say('Загружаем изображение…')
- try{const img=new Image();const src=URL.createObjectURL(file);try{img.src=src;await img.decode()}catch{throw Error('Не удалось открыть изображение.')}finally{URL.revokeObjectURL(src)}
- const [item]=await uploadFiles([file]);patch({imageId:item.id,url:'',text:b.text===kinds.image?file.name:b.text})}catch(err){say(errorText(err))}finally{wait(false)}
- }}/><small>JPG, PNG, WebP, GIF · до 25 МБ</small></label>}
+ const kind=b.kind as keyof typeof formats
+ if(!formats[kind].includes(file.type)||!file.size||file.size>(kind==='video'?1073741824:26214400)){say('Проверьте формат и размер файла.');return}
+ wait(true);say('Загружаем файл…')
+ try{
+ if(kind==='image'){const img=new Image();const src=URL.createObjectURL(file);try{img.src=src;await img.decode()}catch{throw Error('Не удалось открыть изображение.')}finally{URL.revokeObjectURL(src)}}
+ const [item]=await uploadFiles([file]);patch({...(kind==='image'?{imageId:item.id}:{mediaId:item.id}),url:'',text:b.text===kinds[kind]||b.mediaId?file.name:b.text})
+ }catch(err){say(errorText(err))}finally{wait(false)}
+ }}/><small>{{image:'JPG, PNG, WebP, GIF · до 25 МБ',audio:'MP3, M4A, OGG, WAV, WebM · до 25 МБ',video:'MP4, WebM, OGG, MOV · до 1 ГБ'}[b.kind]}</small></label>}
  {b.kind==='button'&&<input aria-label="Ссылка HTTPS" placeholder="https://" value={b.url} onChange={e=>patch({url:e.target.value})}/>}</section>})}</aside>}
  <article>{doc.blocks.length?<SiteView doc={doc} editing/>:<p>Добавьте первый блок, чтобы начать</p>}</article></div></main>
 }

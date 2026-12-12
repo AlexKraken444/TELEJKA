@@ -3,3 +3,5 @@
 html body .maker :is(header,aside,[role=status]),html body .maker :is(header,aside,[role=status]) :is(label,strong,button,a,input,select,textarea,option),html body .maker article>p,html body .maker>p :is(a,button){color:#000!important;-webkit-text-fill-color:#000!important}html body .maker button.publish{background:#b6ed94!important}
 
 .maker .maker-file{padding:12px;border:1px dashed #85a58b;border-radius:12px;background:#fff}.maker .maker-file input{padding:0;border:none;font-size:12px}.maker .maker-file input::file-selector-button{border:0;border-radius:9px;padding:10px;background:#cbeea9;color:#111;cursor:pointer}.maker aside[inert]{opacity:.65}
+
+html body .maker :is(header,aside,button) svg,html body .maker :is(header,aside,button) svg *{color:#000!important;stroke:#000!important}.maker aside,.maker header{color-scheme:light}.maker .telejka-player-controls button{background:#fff!important;color:#000!important}
