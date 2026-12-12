@@ -7,6 +7,7 @@ import { RichText } from "./rich-text";
 import { api, errorText } from "./shared";
 import { loadAttachment, uploadFiles, type Attachment } from "./media";
 import { useVideoAmbient } from "./use-video-ambient";
+import { SubtitleTimeline } from "./subtitle-timeline";
 type Sub = NonNullable<VideoDetails["subtitleTracks"]>[number];
 type Dub = NonNullable<VideoDetails["audioTracks"]>[number];
 async function processVideo(
@@ -136,6 +137,7 @@ export function YouPlayer({
       </div>
       {owned && editing && file && (
         <LanguageEditor
+          videoSrc={url}
           value={
             details || {
               category: "Другое",
@@ -198,6 +200,7 @@ export function LanguageEditor({
   onSave,
   onBusy,
   allowAudio = true,
+  videoSrc,
   disabled = false,
 }: {
   value: VideoDetails;
@@ -205,6 +208,7 @@ export function LanguageEditor({
   onSave?: (v: VideoDetails) => Promise<void>;
   onBusy?: (busy: boolean) => void;
   allowAudio?: boolean;
+  videoSrc?: string;
   disabled?: boolean;
 }) {
   const [language, setLanguage] = useState("ru"),
@@ -262,6 +266,10 @@ export function LanguageEditor({
             />
           </label>
         </div>
+        <SubtitleTimeline src={videoSrc} disabled={disabled || busy}
+          value={value.subtitleTracks?.find(t => t.language === language)?.segments || []}
+          onChange={segments => onChange({...value, subtitleTracks: [...(value.subtitleTracks || []).filter(t => t.language !== language), {language: language.trim() || 'ru', label: label.trim() || 'Русский', segments}]})} />
+        {!!value.segments.length && <button type="button" onClick={() => onChange({...value, subtitleTracks:[...(value.subtitleTracks || []).filter(t => t.language !== language), {language:language.trim() || 'ru',label:label.trim() || 'Русский',segments:value.segments}]})}>Взять автосубтитры для редактирования</button>}
         <label>
           Свои субтитры (SRT / WebVTT)
           <textarea
@@ -417,6 +425,7 @@ export function VideoUpload({
     [status, setStatus] = useState(""),
     [automatic, setAutomatic] = useState(false),
     [languagesBusy, setLanguagesBusy] = useState(false),
+    [preview, setPreview] = useState(""),
     [languages, setLanguages] = useState<VideoDetails>({
       category: "Другое",
       segments: [],
@@ -428,6 +437,7 @@ export function VideoUpload({
     cover: File | null;
     items: Attachment[];
   } | null>(null);
+  useEffect(() => { if (!file) {setPreview(""); return;} const src=URL.createObjectURL(file);setPreview(src);return () => URL.revokeObjectURL(src); }, [file]);
   async function publish(skip = false) {
     if (!file || busy || languagesBusy) return;
     setBusy(true);
@@ -513,7 +523,7 @@ export function VideoUpload({
         </select>
       </label>
       <label>
-        Видео (до 25 МБ, со своим звуком)
+        Видео (со своим звуком)
         <input
           required
           disabled={busy}
@@ -524,14 +534,14 @@ export function VideoUpload({
             if (
               f &&
               f.size > 0 &&
-              f.size <= 25000000 &&
+              f.size <= 1073741824 &&
               f.type.startsWith("video/")
             ) {
               setFile(f);
               setError("");
             } else {
               setFile(null);
-              setError("Выберите видео до 25 МБ.");
+              setError("Выберите видео. Доступное хранилище аккаунта — 1 ГБ.");
             }
           }}
         />
@@ -581,6 +591,7 @@ export function VideoUpload({
         <summary>Свои субтитры (необязательно)</summary>
         <LanguageEditor
           allowAudio={false}
+          videoSrc={preview}
           value={languages}
           onChange={setLanguages}
           onBusy={setLanguagesBusy}

@@ -109,6 +109,11 @@ export async function commerceApi(
     scheduleMessagePush(result.message_id);
     return reply(result);
   }
+  if(path[0]==="ads" && path[2]==="report" && req.method==="POST"){
+    const id=z.uuid().parse(path[1]);
+    await sql`INSERT INTO maker_ad_reports(ad_id,reporter) SELECT id,${userId} FROM advertisements WHERE id=${id} AND status='active' ON CONFLICT DO NOTHING`;
+    return reply({ok:true});
+  }
   if (route === "adadmin/login" && req.method === "POST") {
     if (!(await canManageVerification(userId)))
       throw new FeatureError(403, "Только владелец TELEJKA.");
@@ -138,7 +143,7 @@ export async function commerceApi(
     await requireAdmin(req, userId);
     if (path.length === 1 && req.method === "GET")
       return reply(
-        await sql`SELECT a.id,a.slot,a.owner_id,u.name,a.link,a.status,a.created_at,a.ends_at FROM advertisements a JOIN users u ON u.id=a.owner_id WHERE a.status='pending' OR (a.status='active' AND a.ends_at>now()) ORDER BY a.created_at`,
+        await sql`SELECT a.id,a.slot,a.owner_id,u.name,a.link,a.status,a.created_at,a.ends_at,(SELECT count(*)::int FROM maker_ad_reports r WHERE r.ad_id=a.id) reports FROM advertisements a JOIN users u ON u.id=a.owner_id WHERE a.status='pending' OR (a.status='active' AND a.ends_at>now()) ORDER BY a.created_at`,
       );
     if (path.length === 2 && req.method === "POST") {
       const adId = z.uuid().parse(path[1]),

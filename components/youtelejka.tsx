@@ -257,7 +257,7 @@ export function YouTelejka() {
             <Search size={21} />
           </button>
         </form>
-        <button aria-label="Загрузить видео" title="Загрузить видео" onClick={() => setUpload(!upload)}>
+        <button className="you-fav" aria-label="Понравившиеся" onClick={()=>navigate("liked")}><ThumbsUp size={19}/></button><button aria-label="Загрузить видео" title="Загрузить видео" onClick={() => setUpload(!upload)}>
           <Upload size={19} />
           <span>Создать</span>
         </button>
@@ -272,7 +272,7 @@ export function YouTelejka() {
         >
           <Avatar user={user} size={34} />
         </button>
-      </header>
+      <button className="you-exit" aria-label="Выйти из YouTelejka" onClick={async()=>{try{await api("auth/logout","POST");location.reload()}catch(e){setError(errorText(e))}}}><LogOut size={18}/></button></header>
       <aside className="you-sidebar">
         <button
           aria-current={

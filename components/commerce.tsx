@@ -274,6 +274,7 @@ export function Advertisement({
     [sent, setSent] = useState(false);
   const request = useRef<string | null>(null),
     inFlight = useRef(false);
+  const [reported,report]=useState("");
   async function contact() {
     if (!slot.owner_id || inFlight.current) return;
     inFlight.current = true;
@@ -300,7 +301,7 @@ export function Advertisement({
   ) : null;
   return (
     <aside className="feed-ad" aria-label={"Рекламное место " + slot.slot}>
-      <div className="ad-caption">
+      <div className="ad-caption">{slot.id && <button aria-label="Пожаловаться на рекламу" title="Пожаловаться на рекламу" disabled={reported===slot.id} onClick={async()=>{try{await api("ads/"+slot.id+"/report","POST",{});report(slot.id!)}catch(e){window.alert(errorText(e))}}}>{reported===slot.id?"Жалоба отправлена":"ⓘ"}</button>}
         <small>Реклама · место {slot.slot}</small>
         <button
           type="button"
@@ -493,7 +494,7 @@ export function AdAdmin() {
   const [password, setPassword] = useState(""),
     [unlocked, setUnlocked] = useState(false),
     [items, setItems] = useState<
-      { id: string; slot: number; name: string; link: string; status: string }[]
+      { id: string; slot: number; name: string; link: string; reports:number; status: string }[]
     >([]),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -557,7 +558,7 @@ export function AdAdmin() {
           {items.map((ad) => (
             <article className="settings-card ad-review" key={ad.id}>
               <h2>
-                Место {ad.slot} · {ad.name}
+                Место {ad.slot} · {ad.name} · Жалоб {ad.reports||0}
               </h2>
               <img
                 className="ad-photo"

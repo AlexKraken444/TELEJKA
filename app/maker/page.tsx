@@ -1,0 +1,32 @@
+"use client"
+import {useEffect,useState} from 'react'
+import {ArrowUp,ArrowDown,Trash2,Plus,Eye,Save,Globe} from 'lucide-react'
+import type {Site} from '@/lib/sites'
+import {api,errorText} from '@/components/shared'
+import {SiteView} from '@/components/site-view'
+import './maker.css'
+const empty:Site={title:'Мой сайт',bg:'#faf9f4',ink:'#192921',accent:'#38694e',blocks:[]}
+const kinds={title:'Заголовок',text:'Текст',image:'Фото',button:'Кнопка',line:'Линия'}
+type Block=Site['blocks'][number]
+export default function Maker(){
+ const [doc,set]=useState(empty),[key,slug]=useState(''),[saved,lock]=useState(false),[busy,wait]=useState(false),[preview,show]=useState(false),[msg,say]=useState(''),[list,all]=useState<{slug:string,title:string,published:boolean}[]>([])
+ function refresh(){return api<typeof list>('sites').then(all).catch(e=>say(errorText(e)))}
+ useEffect(()=>{void refresh()},[])
+ function update(blocks:Block[]){set({...doc,blocks});say('')}
+ async function save(action:string){wait(true);try{await api('sites/'+encodeURIComponent(key),'POST',{doc,action,create:!saved});lock(true);say(action==='publish'?'Сайт опубликован':action==='hide'?'Сайт снят с публикации':'Черновик сохранён');await refresh()}catch(e){say(errorText(e))}finally{wait(false)}}
+ const live=list.some(s=>s.slug===key&&s.published)
+ return <main className="maker"><header><a href="/feed">← TELEJKA</a><strong>Site Maker</strong><button onClick={()=>show(!preview)}><Eye size={16}/>{preview?'Редактор':'Просмотр'}</button><button disabled={busy||!key} onClick={()=>save('save')}><Save size={16}/>Сохранить</button><button className="publish" disabled={busy||!key} onClick={()=>save('publish')}><Globe size={16}/>Опубликовать</button></header>
+ {msg&&<p role="status">{msg}</p>}
+ {live&&<p><a target="_blank" rel="noopener" href={'/'+key}>telejka.vercel.app/{key} ↗</a> <button disabled={busy} onClick={()=>save('hide')}>Снять с публикации</button></p>}
+ <div className={preview?'wide':'workspace'}>{!preview&&<aside>
+ <select aria-label="Мои сайты" value={saved?key:''} disabled={busy} onChange={async e=>{const k=e.target.value;wait(true);try{set(k?await api<Site>('sites/'+k):empty);slug(k);lock(!!k);say('')}catch(e){say(errorText(e))}finally{wait(false)}}}><option value="">＋ Новый сайт</option>{list.map(s=><option key={s.slug} value={s.slug}>{s.title} · /{s.slug}</option>)}</select>
+ <label>Название<input value={doc.title} maxLength={100} onChange={e=>set({...doc,title:e.target.value})}/></label>
+ <label>telejka.vercel.app/<input placeholder="название-сайта" disabled={saved||busy} value={key} onChange={e=>slug(e.target.value.toLowerCase().replace(/\s/g,'-'))}/></label>
+ <div>{(['bg','ink','accent'] as const).map((k,i)=><label key={k}>{['Фон','Текст','Кнопки'][i]}<input type="color" value={doc[k]} onChange={e=>set({...doc,[k]:e.target.value})}/></label>)}</div>
+ <strong>Добавить блок</strong><div>{(Object.keys(kinds) as Block['kind'][]).map(kind=><button key={kind} onClick={()=>update([...doc.blocks,{kind,text:kinds[kind],url:'',align:'left'}])}><Plus size={14}/>{kinds[kind]}</button>)}</div>
+ {doc.blocks.map((b,i)=>{function patch(p:Partial<Block>){update(doc.blocks.map((v,j)=>j===i?{...v,...p}:v))}function move(j:number){const a=[...doc.blocks];a.splice(i,1);a.splice(j,0,b);update(a)}
+ return <section key={i}><div><strong>{kinds[b.kind]}</strong><button aria-label="Выше" disabled={!i} onClick={()=>move(i-1)}><ArrowUp size={15}/></button><button aria-label="Ниже" disabled={i===doc.blocks.length-1} onClick={()=>move(i+1)}><ArrowDown size={15}/></button><button aria-label="Удалить блок" onClick={()=>update(doc.blocks.filter((_,j)=>i!==j))}><Trash2 size={15}/></button></div>
+ {b.kind!=='line'&&<><textarea aria-label={kinds[b.kind]} value={b.text} onChange={e=>patch({text:e.target.value})}/><select aria-label="Выравнивание" value={b.align} onChange={e=>patch({align:e.target.value as Block['align']})}><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select></>}
+ {['image','button'].includes(b.kind)&&<input aria-label="Ссылка HTTPS" placeholder="https://" value={b.url} onChange={e=>patch({url:e.target.value})}/>}</section>})}</aside>}
+ <article>{doc.blocks.length?<SiteView doc={doc}/>:<p>Добавьте первый блок, чтобы начать</p>}</article></div></main>
+}

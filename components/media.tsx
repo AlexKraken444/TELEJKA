@@ -58,9 +58,9 @@ export function FilePicker({
               return;
             }
             if (
-              incoming.some((f) => f.size === 0 || f.size > 25 * 1024 * 1024)
+              incoming.some((f) => f.size === 0 || f.size > (!chat && f.type.startsWith("video/") ? 1073741824 : 25 * 1024 * 1024))
             ) {
-              setError("Размер каждого файла: от 1 байта до 25 МБ.");
+              setError("Видео в ленте — до 1 ГБ свободного места; остальные файлы — до 25 МБ.");
               return;
             }
             if (!chat && incoming.some((f) => !publicTypes.includes(f.type))) {
@@ -112,16 +112,15 @@ export async function uploadFiles(
 ): Promise<Attachment[]> {
   const attachments: Attachment[] = [];
   for (const file of files) {
-    const buffer = await file.arrayBuffer();
-    const encrypted = chatId ? await encryptFile(buffer) : null;
-    const data = encrypted?.data ?? new Uint8Array(buffer);
+    const encrypted = chatId ? await encryptFile(await file.arrayBuffer()) : null;
+    const data = encrypted?.data;
     const upload = await api<{ id: string; chunks: number }>(
       "uploads",
       "POST",
       {
         name: chatId ? "encrypted" : file.name.slice(0, 160),
         mime: chatId ? "application/octet-stream" : file.type,
-        size: data.byteLength,
+        size: data?.byteLength ?? file.size,
         music: !chatId && (window.location.pathname.startsWith('/music') || window.location.pathname.startsWith('/youtelejka')),
         voice: !!chatId && file.name.startsWith("Голосовое-"),
         chatId,
@@ -129,7 +128,7 @@ export async function uploadFiles(
     );
     for (let i = 0; i < upload.chunks; i++)
       await api(`uploads/${upload.id}/${i}`, "POST", {
-        data: bytes64(data.slice(i * 262144, (i + 1) * 262144)),
+        data: bytes64(data ? data.slice(i * 262144, (i + 1) * 262144) : new Uint8Array(await file.slice(i * 262144, (i + 1) * 262144).arrayBuffer())),
       });
     await api(`uploads/${upload.id}/complete`, "POST", {});
     attachments.push({
@@ -188,6 +187,11 @@ function Media({ item,onOpenVideo }: { item: Attachment;onOpenVideo?:(file:Attac
     setBusy(true);
     setError("");
     try {
+      if (!item.key && item.mime.startsWith("video/")) {
+        const scope = window.location.pathname.startsWith('/youtelejka') ? '?scope=you' : '';
+        if (alive.current) setUrl('/api/media/' + item.id + scope);
+        return;
+      }
       const blob=await loadAttachment(item);
       if(alive.current)setUrl(URL.createObjectURL(blob));
     } catch (e) {

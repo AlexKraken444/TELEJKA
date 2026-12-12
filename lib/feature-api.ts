@@ -139,12 +139,13 @@ export async function featureApi(
       .object({
         name: z.string().min(1).max(160),
         mime: z.string().max(100),
-        size: z.number().int().min(1).max(26214416),
+        size: z.number().int().min(1).max(1073741824),
         chatId: id.nullable().default(null),
         music: z.boolean().default(false),
         voice: z.boolean().default(false),
       })
       .parse(input);
+    if (!data.mime.startsWith("video/") && data.size > 26214416) throw new FeatureError(400, "Размер этого вложения не должен превышать 25 МБ.");
     if(data.voice){const [plan]=await sql`SELECT COALESCE(plus_until>now(),false) OR COALESCE(mini_until>now(),false) allowed FROM users WHERE id=${userId}`;if(!plan?.allowed)throw new FeatureError(403,'Голосовые доступны с mini или PLUS.');}
     if (data.chatId) await membership(data.chatId, userId);
     else if (
@@ -178,14 +179,14 @@ export async function featureApi(
     const [created] = await sql.begin(async (tx) => {
       await tx`SELECT id FROM users WHERE id=${userId} FOR UPDATE`;
       const [usage] =
-        await tx`SELECT COALESCE(sum(size),0)::bigint total,COALESCE(sum(size) FILTER(WHERE created_at>now()-interval '1 day'),0)::bigint daily FROM uploads WHERE owner_id=${userId}`;
+        await tx`SELECT COALESCE(sum(size),0)::bigint total,COALESCE(sum(size) FILTER(WHERE created_at>now()-interval '1 day' AND mime NOT LIKE 'video/%'),0)::bigint daily FROM uploads WHERE owner_id=${userId}`;
       if (
-        Number(usage.daily) + data.size > 104857600 ||
+        (!data.mime.startsWith("video/") && Number(usage.daily) + data.size > 104857600) ||
         Number(usage.total) + data.size > 1073741824
       )
         throw new FeatureError(
           429,
-          "Лимит вложений: 100 МБ в сутки и 1 ГБ на аккаунт.",
+          "Недостаточно места: на аккаунт доступен 1 ГБ. Для видео — до 1 ГБ в сутки, для остальных вложений — 100 МБ.",
         );
       return await tx`INSERT INTO uploads(owner_id,chat_id,name,mime,size,chunks) VALUES (${userId},${data.chatId},${data.chatId ? "encrypted" : data.name},${data.chatId ? "application/octet-stream" : data.mime},${data.size},${Math.ceil(data.size / 262144)}) RETURNING id,chunks`;
     });

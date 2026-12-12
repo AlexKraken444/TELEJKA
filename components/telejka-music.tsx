@@ -191,7 +191,7 @@ export function TelejkaMusic() {
             ["home", "Главная", Home],
             ["liked", "Любимые", Heart],
             ["library", "Плейлисты", Library],
-            ["profile", "Мой профиль", UserRound],
+            ["profile", "Моя музыка", UserRound],
           ].map(([key, label, Icon]) => {
             const I = Icon as typeof Home;
             return (
@@ -250,7 +250,7 @@ export function TelejkaMusic() {
           <button onClick={() => navigate("profile")} aria-label="Мой профиль">
             <Avatar user={user} size={36} />
           </button>
-        </header>
+        <button aria-label="Выйти из MUSIC" onClick={async()=>{try{await api("auth/logout","POST");location.reload()}catch(e){setError(errorText(e))}}}><LogOut size={18}/></button></header>
         {error && (
           <p role="alert" className="music-error">
             {error}
