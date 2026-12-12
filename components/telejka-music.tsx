@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { api, Avatar, errorText } from "./shared";
 import { uploadFiles, loadAttachment, type Attachment } from "./media";
+import {ShareButton} from "./content-tools";
 import { TelejkaPlayer } from "./telejka-player";
 import type { User } from "@/lib/types";
 type Track = {
@@ -78,6 +79,9 @@ export function TelejkaMusic() {
     [addTo, setAddTo] = useState<Track | null>(null),
     [loading, setLoading] = useState(false),
     [newList, setNewList] = useState("");
+  const [sharing,share]=useState<Track|null>(null),[caption,describe]=useState(""),[posting,postingNow]=useState(false);
+  const link=sharing?location.origin+"/music?track="+sharing.id:"";
+  const message=sharing?[caption.trim(),"♫ "+sharing.author.name+" — "+sharing.title,"[Слушать в TELEJKA MUSIC]("+link+")"].filter(Boolean).join("\n"):"";
   const generation = useRef(0);
   const url=useFile(current?.file);
   const art=useFile(current?.cover);
@@ -440,15 +444,7 @@ export function TelejkaMusic() {
                     <Plus size={19} />
                   </button>
                   <button
-                    aria-label="Скопировать ссылку на песню"
-                    onClick={() =>
-                      void navigator.clipboard
-                        .writeText(location.origin + "/music?track=" + t.id)
-                        .then(() => setError("Ссылка на песню скопирована."))
-                        .catch(() => setError("Не удалось скопировать ссылку."))
-                    }
-                  >
-                    <Share2 size={18} />
+                    aria-label="Поделиться песней" onClick={()=>{share(t);describe("");notify("")}}> <Share2 size={18} />
                   </button>
                   {playlist && (
                     <button
@@ -474,6 +470,13 @@ export function TelejkaMusic() {
           </section>
         )}
       </main>
+      {sharing && <div className="music-modal" role="dialog" aria-label="Поделиться песней"><section>
+<h2>{sharing.title}</h2><p>{sharing.author.name} · От имени {user.name}</p>
+<textarea placeholder="Добавить текст" maxLength={700} value={caption} onChange={e=>describe(e.target.value)}/>
+<div className="music-send"><span>В чат TELEJKA</span><ShareButton key={sharing.id} userId={user.id} author={user.name} content={{body:message,attachments:[]}}/></div>
+<button disabled={posting} onClick={async()=>{postingNow(true);try{await api("posts","POST",{body:message,attachmentIds:[]});notify("Опубликовано в TELEJKA")}catch(e){notify(errorText(e));postingNow(false)}}}>Опубликовать в ленте</button>
+<button onClick={()=>void navigator.clipboard.writeText(link).then(()=>notify("Ссылка скопирована")).catch(()=>notify(link))}>Скопировать ссылку</button>
+<p role="status">{note}</p><button onClick={()=>{share(null);postingNow(false);notify("")}}>Закрыть</button></section></div>}
       {addTo && (
         <div
           className="music-modal"
@@ -565,7 +568,7 @@ export function TelejkaMusic() {
           <button className="ms-play" disabled={!url} aria-label={playing?'Пауза':'Играть'} onClick={()=>{const el=player.current;if(el?.paused)void el.play().catch(()=>notify('Не удалось воспроизвести песню'));else el?.pause()}}>{playing?<Pause fill="currentColor"/>:<Play fill="currentColor"/>}</button>
           <button aria-label="Далее" disabled={queue.at(-1)?.id===current.id} onClick={()=>step(1)}><SkipForward fill="currentColor"/></button>
           <button aria-label="В плейлист" onClick={()=>{expand(false);setAddTo(current)}}><Plus/></button></div>
-          <button aria-label="Поделиться" onClick={()=>void navigator.clipboard.writeText(location.origin+'/music?track='+current.id).then(()=>notify('Ссылка скопирована')).catch(()=>notify('Не удалось скопировать ссылку'))}><Share2 size={18}/>{note||'Поделиться'}</button></div>
+          <button aria-label="Поделиться" onClick={()=>{expand(false);share(current);describe("");notify("")}}><Share2 size={18}/>{note||"Поделиться"}</button></div>
         </div></dialog>}
     </div>
   );

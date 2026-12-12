@@ -52,7 +52,7 @@ async function handle(
         "uploads",
         "gifs",
         "users",
-        "follows",
+        "follows", "chats", "devices",
       ].includes(path[0])
     )
       return NextResponse.json({ error: "Не найдено" }, { status: 404 });

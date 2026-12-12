@@ -118,10 +118,11 @@ export async function featureApi(
     );
   }
   if (route === "notifications" && req.method === "POST") {
+    const mentions=await sql`WITH claimed AS (UPDATE post_mentions SET delivered=true WHERE recipient=${userId} AND NOT delivered RETURNING *) SELECT m.id,m.post_id,m.comment_id,u.name FROM claimed m JOIN users u ON u.id=m.sender JOIN posts p ON p.id=m.post_id WHERE telejka_can_view(p.user_id,m.recipient) AND telejka_can_view(m.sender,m.recipient) ORDER BY m.created_at DESC LIMIT 20`;
     const channelNotices=await sql`WITH claimed AS (INSERT INTO channel_notifications(user_id,post_id) SELECT ${userId},p.id FROM channel_posts p JOIN channel_members m ON m.channel_id=p.channel_id JOIN channels c ON c.id=p.channel_id WHERE m.user_id=${userId} AND m.notifications AND c.owner_id<>${userId} AND p.created_at>=m.joined_at AND NOT EXISTS(SELECT 1 FROM channel_notifications n WHERE n.user_id=${userId} AND n.post_id=p.id) ORDER BY p.created_at LIMIT 30 ON CONFLICT DO NOTHING RETURNING post_id) SELECT p.id,p.channel_id,c.title name FROM claimed n JOIN channel_posts p ON p.id=n.post_id JOIN channels c ON c.id=p.channel_id`;
     // Claim rows atomically: a reload or second tab cannot show a notification twice.
     return reply(
-      [...channelNotices,...await sql`WITH candidates AS (
+      [...mentions,...channelNotices,...await sql`WITH candidates AS (
     SELECT m.id FROM messages m JOIN members mb ON mb.conversation_id=m.conversation_id
     WHERE mb.user_id=${userId} AND m.user_id<>${userId}
     AND (mb.cleared_at IS NULL OR m.created_at>mb.cleared_at)

@@ -336,6 +336,8 @@ async function handle(
       const post = await sql.begin(async (tx) => {
         const [created] =
           await tx`INSERT INTO posts(user_id,body,attachments) VALUES (${user.id},${body},${tx.json(attachments)}) RETURNING id`;
+          const handles=Array.from(body.matchAll(/(?:^|[^\p{L}\p{N}_@])@(?:\[([^\]\n]{1,60})\]|([\p{L}\p{N}_-]{1,60}))/gu),m=>nameKey(m[1]||m[2])).slice(0,20);
+          if(handles.length) await tx`INSERT INTO post_mentions(recipient,sender,post_id,comment_id) SELECT u.id,${user.id},${created.id},NULL FROM users u WHERE u.name_key IN ${tx(handles)} AND u.id<>${user.id} AND telejka_can_view(${user.id}::uuid,u.id) AND telejka_can_view(u.id,${user.id}::uuid)`;
         if (attachments.length) {
           const claimed =
             await tx`UPDATE uploads SET published=true WHERE id IN ${tx(attachments.map((a) => a.id))} AND published=false RETURNING id`;
@@ -399,7 +401,9 @@ async function handle(
         if (!body && !attachments.length && !gifs.length)
           throw new ApiError(400, "Добавьте текст, фото или видео.");
         await sql.begin(async (tx) => {
-          await tx`INSERT INTO comments(post_id,user_id,body,attachments) VALUES (${id},${user.id},${body},${tx.json([...attachments,...gifs])})`;
+          const [added]=await tx`INSERT INTO comments(post_id,user_id,body,attachments) VALUES (${id},${user.id},${body},${tx.json([...attachments,...gifs])}) RETURNING id`;
+          const handles=Array.from(body.matchAll(/(?:^|[^\p{L}\p{N}_@])@(?:\[([^\]\n]{1,60})\]|([\p{L}\p{N}_-]{1,60}))/gu),m=>nameKey(m[1]||m[2])).slice(0,20);
+          if(handles.length) await tx`INSERT INTO post_mentions(recipient,sender,post_id,comment_id) SELECT u.id,${user.id},${id},${added.id} FROM users u WHERE u.name_key IN ${tx(handles)} AND u.id<>${user.id} AND telejka_can_view(${user.id}::uuid,u.id) AND telejka_can_view(u.id,${user.id}::uuid)`;
           if (attachments.length) {
             const claimed =
               await tx`UPDATE uploads SET published=true WHERE id IN ${tx(attachments.map((a) => a.id))} AND published=false RETURNING id`;

@@ -119,6 +119,14 @@ test(
       accounts.push({ id: res.body.id, cookie: res.cookie.split(";")[0] });
     }
     const [alice, bob, vera, outsider] = accounts;
+    const mentionPost=await request('posts','POST',{body:'@Борис @Борис привет'},alice.cookie);
+    assert.equal(mentionPost.status,201);
+    assert.equal((await request('notifications','POST',{},bob.cookie)).body.filter((n:any)=>n.post_id===mentionPost.body.id).length,1);
+    assert.equal((await request('notifications','POST',{},bob.cookie)).body.length,0);
+    const commentMention=await request('posts/'+mentionPost.body.id+'/comments','POST',{body:'Привет @[Борис]'},alice.cookie);
+    assert.ok(commentMention.status<300);
+    assert.ok((await request('notifications','POST',{},bob.cookie)).body.some((n:any)=>n.comment_id&&n.post_id===mentionPost.body.id));
+    await request('posts/'+mentionPost.body.id,'DELETE',undefined,alice.cookie);
     const channelData={name:'Канал Алисы',description:'Видео об искусстве',avatar:null,color:'#438458'};
     assert.equal((await request('you-channels/'+alice.id,'POST',channelData,bob.cookie)).status,403);
     assert.equal((await request('you-channels/'+alice.id,'POST',channelData,alice.cookie)).body.name,'Канал Алисы');

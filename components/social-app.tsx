@@ -145,6 +145,8 @@ export function SocialApp({ initialUser }: { initialUser: User }) {
       setError(errorText(e));
     }
   }
+  const [mentioned,focusPost]=useState<Post|null>(null);
+  useEffect(()=>{const id=new URLSearchParams(location.search).get("mention");if(id&&/^[a-f0-9-]{36}$/i.test(id))void api<Post>("posts/"+id).then(focusPost).catch(e=>setError(errorText(e)))},[]);
   function openProfile(person: User) {
     if (person.id === user.id) {
       setTab("profile");
@@ -251,7 +253,7 @@ export function SocialApp({ initialUser }: { initialUser: User }) {
             </button>
           </div>
         )}
-        {serviceError&&<p className="error service-status" role="status">{serviceError} Повторные запросы временно приостановлены.</p>}{tab === "feed" && <><InstallBanner userId={user.id}/><Feed user={user} onPerson={openProfile} /></>}
+        {serviceError&&<p className="error service-status" role="status">{serviceError} Повторные запросы временно приостановлены.</p>}{tab === "feed" && <><InstallBanner userId={user.id}/>{mentioned?<><button className="secondary" onClick={()=>{focusPost(null);history.replaceState(null,"","/feed")}}>← Вся лента</button><PostCard post={mentioned} user={user} onPerson={openProfile} onChange={()=>void api<Post>("posts/"+mentioned.id).then(focusPost).catch(()=>focusPost(null))}/></>:<Feed user={user} onPerson={openProfile} />}</>}
 
         {tab === "videos" && <VideoFeed embedded initial={videoStart?.post} fileId={videoStart?.fileId} user={user} onClose={()=>{setVideoStart(null);setTab("feed")}} onPerson={openProfile}/>}
         {tab === "account" && viewed && (
@@ -529,7 +531,7 @@ function Feed({
           <Avatar user={user} />
           <div className="composer-inner">
             <textarea
-              id="post-body"
+              title="Упомянуть человека: @Имя или @[Имя Фамилия]" id="post-body"
               placeholder={`Что у тебя нового, ${user.name}?`}
               value={body}
               onChange={(e) => setBody(e.target.value)}
@@ -623,6 +625,7 @@ function PostCard({
     setLiked(post.liked);
     setLikes(post.likes);
   }, [post.liked, post.likes]);
+  useEffect(()=>{if(new URLSearchParams(location.search).get("mention")===post.id){setOpen(true);void load()}},[post.id]);
   async function load(offset = 0) {
     setLoading(true);
     try {

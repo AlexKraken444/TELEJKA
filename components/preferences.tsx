@@ -17,7 +17,7 @@ export function ThemeToggle() {
  useEffect(()=>{const sync=()=>{setTheme(document.documentElement.dataset.theme||'light');setSeason(halloweenActive(Date.now()))};sync();const observer=new MutationObserver(sync);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});const timer=setInterval(sync,1000);return()=>{observer.disconnect();clearInterval(timer)}},[]);
  return <label className="theme-picker"><span>Тема</span><select aria-label="Тема оформления" value={theme} onChange={e=>{const value=e.target.value;setTheme(value);document.documentElement.dataset.theme=value;try{localStorage.setItem('telejka-theme',value)}catch{}}}><option value="light">Светлая</option><option value="dark">Тёмная</option>{season&&<option value="halloween">Хэллоуин</option>}</select></label>;
 }
-type Notice = { id: string; conversation_id: string; channel_id?: string; name: string };
+type Notice = { post_id?:string;comment_id?:string; id: string; conversation_id: string; channel_id?: string; name: string };
 export function Notifications({
   userId,
   onOpen,
@@ -54,12 +54,12 @@ export function Notifications({
         <div className="notification" key={n.id}>
           <button
             onClick={() => {
-              if(n.channel_id)window.location.assign('/feed?channel='+encodeURIComponent(n.channel_id));else onOpen(n.conversation_id);
+              if(n.post_id)window.location.assign("/feed?mention="+n.post_id);else if(n.channel_id)window.location.assign('/feed?channel='+encodeURIComponent(n.channel_id));else onOpen(n.conversation_id);
               setNotices((old) => old.filter((x) => x.id !== n.id));
             }}
           >
             <strong>{n.name}</strong>
-            <span>{n.channel_id?'Новая публикация в канале':'Новое сообщение'}</span>
+            <span>{n.post_id?(n.comment_id?'Упоминание в комментарии':'Упоминание в посте'):n.channel_id?'Новая публикация в канале':'Новое сообщение'}</span>
           </button>
           <button
             className="icon-button"
