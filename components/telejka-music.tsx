@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  Pause, ChevronDown, Repeat1, ListMusic,
   Music2,
   Home,
   Heart,
@@ -78,7 +79,19 @@ export function TelejkaMusic() {
     [loading, setLoading] = useState(false),
     [newList, setNewList] = useState("");
   const generation = useRef(0);
-  const url = useFile(current?.file);
+  const url=useFile(current?.file);
+  const art=useFile(current?.cover);
+  const player=useRef<HTMLVideoElement>(null),screen=useRef<HTMLDialogElement>(null);
+  const [full,expand]=useState(false),[playing,running]=useState(false),[pos,tick]=useState(0),[duration,length]=useState(0),[repeat,loop]=useState(false),[listing,showList]=useState(false),[note,notify]=useState('');
+  useEffect(()=>{if(!full||!current||!user)return;const d=screen.current!;d.showModal();const old=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{d.close();document.body.style.overflow=old}},[full,!!current,!!user]);
+  useEffect(()=>{tick(0);length(0);notify('');showList(false)},[current?.id]);
+  const clock=(n:number)=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
+  async function likeTrack(t:Track){
+    try{await api('music/tracks/'+t.id+'/like',t.liked?'DELETE':'POST');
+      const change=(x:Track)=>x.id===t.id?{...x,liked:!t.liked}:x;
+      setTracks(a=>a.map(change));setQueue(a=>a.map(change));setCurrent(x=>x&&change(x));
+    }catch(e){if(full)notify(errorText(e));else setError(errorText(e))}
+  }
   async function session() {
     try {
       setUser(await api<User>("me"));
@@ -142,7 +155,7 @@ export function TelejkaMusic() {
       void api<Track[]>("music/tracks/" + encodeURIComponent(id))
         .then((rows) => {
           if (rows[0]) {
-            setCurrent(rows[0]);
+            setCurrent(rows[0]);expand(true);
             setQueue(rows);
           } else setError("Песня недоступна.");
         })
@@ -161,7 +174,7 @@ export function TelejkaMusic() {
     ? tracks.filter((t) => t.release_id === release)
     : tracks;
   function play(t: Track) {
-    setCurrent(t);
+    setCurrent(t);expand(true);
     setQueue(visible);
     history.replaceState(null, "", "/music?track=" + t.id);
   }
@@ -191,7 +204,7 @@ export function TelejkaMusic() {
             ["home", "Главная", Home],
             ["liked", "Любимые", Heart],
             ["library", "Плейлисты", Library],
-            ["profile", "Моя музыка", UserRound],
+            ["profile", "Мой профиль", UserRound],
           ].map(([key, label, Icon]) => {
             const I = Icon as typeof Home;
             return (
@@ -250,7 +263,7 @@ export function TelejkaMusic() {
           <button onClick={() => navigate("profile")} aria-label="Мой профиль">
             <Avatar user={user} size={36} />
           </button>
-        <button aria-label="Выйти из MUSIC" onClick={async()=>{try{await api("auth/logout","POST");location.reload()}catch(e){setError(errorText(e))}}}><LogOut size={18}/></button></header>
+        </header>
         {error && (
           <p role="alert" className="music-error">
             {error}
@@ -419,21 +432,7 @@ export function TelejkaMusic() {
                   <button
                     aria-label={t.liked ? "Убрать лайк" : "Нравится"}
                     aria-pressed={t.liked}
-                    onClick={async () => {
-                      try {
-                        await api(
-                          "music/tracks/" + t.id + "/like",
-                          t.liked ? "DELETE" : "POST",
-                        );
-                        setTracks((old) =>
-                          old.map((x) =>
-                            x.id === t.id ? { ...x, liked: !x.liked } : x,
-                          ),
-                        );
-                      } catch (e) {
-                        setError(errorText(e));
-                      }
-                    }}
+                    onClick={()=>void likeTrack(t)}
                   >
                     <Heart size={19} fill={t.liked ? "currentColor" : "none"} />
                   </button>
@@ -513,7 +512,7 @@ export function TelejkaMusic() {
       )}
       {current && (
         <footer className="music-player">
-          <div className="music-now">
+          <div className="music-now" role="button" aria-label="Развернуть плеер" tabIndex={0} onClick={()=>expand(true)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" ")expand(true)}}>
             <Cover file={current.cover} />
             <div>
               <strong>{current.title}</strong>
@@ -529,7 +528,11 @@ export function TelejkaMusic() {
           </button>
           {url ? (
             <TelejkaPlayer
-              key={current.id}
+              key={url} ref={player} loop={repeat}
+              onPlay={()=>running(true)} onPause={()=>running(false)}
+              onTimeUpdate={e=>tick(e.currentTarget.currentTime)}
+              onDurationChange={e=>length(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)}
+              onError={()=>notify('Не удалось загрузить трек')}
               src={url}
               audio
               autoPlay
@@ -550,6 +553,20 @@ export function TelejkaMusic() {
           </button>
         </footer>
       )}
+      {current && full && <dialog ref={screen} className="music-screen" aria-label="Сейчас играет" onCancel={()=>expand(false)}>
+        {art&&<img className="ms-haze" src={art} alt=""/>}
+        <div className="ms-inner">
+          <div className="ms-row"><button aria-label="Свернуть плеер" onClick={()=>expand(false)}><ChevronDown/></button><div className="ms-album"><small>TELEJKA MUSIC</small><strong>{current.release_title}</strong></div><button aria-label="Очередь" aria-pressed={listing} onClick={()=>showList(!listing)}><ListMusic/></button></div>
+          {listing?<div className="ms-list">{queue.map((t,i)=><button key={t.id} aria-pressed={t.id===current.id} onClick={()=>{step(i-queue.findIndex(x=>x.id===current.id));showList(false)}}>{i+1}. {t.title} · {t.author.name}</button>)}</div>:<div className="ms-art">{art?<img src={art} alt={current.release_title}/>:<Music2 size={80}/>}</div>}
+          <div className="ms-bottom"><div className="ms-row"><div style={{minWidth:0}}><h2>{current.title}</h2><span>{current.author.name}</span></div><button aria-label="Нравится" aria-pressed={current.liked} onClick={()=>void likeTrack(current)}><Heart fill={current.liked?'currentColor':'none'}/></button></div>
+          <input aria-label="Перемотка песни" type="range" min={0} max={duration||1} disabled={!duration} step="0.1" value={pos} onChange={e=>{if(player.current)player.current.currentTime=+e.target.value;tick(+e.target.value)}}/>
+          <div className="ms-row ms-time"><span>{clock(pos)}</span><span>{clock(duration)}</span></div>
+          <div className="ms-row"><button aria-label="Повтор" aria-pressed={repeat} onClick={()=>loop(!repeat)}><Repeat1/></button><button aria-label="Назад" onClick={()=>{if(player.current&&(pos>3||queue[0]?.id===current.id))player.current.currentTime=0;else step(-1)}}><SkipBack fill="currentColor"/></button>
+          <button className="ms-play" disabled={!url} aria-label={playing?'Пауза':'Играть'} onClick={()=>{const el=player.current;if(el?.paused)void el.play().catch(()=>notify('Не удалось воспроизвести песню'));else el?.pause()}}>{playing?<Pause fill="currentColor"/>:<Play fill="currentColor"/>}</button>
+          <button aria-label="Далее" disabled={queue.at(-1)?.id===current.id} onClick={()=>step(1)}><SkipForward fill="currentColor"/></button>
+          <button aria-label="В плейлист" onClick={()=>{expand(false);setAddTo(current)}}><Plus/></button></div>
+          <button aria-label="Поделиться" onClick={()=>void navigator.clipboard.writeText(location.origin+'/music?track='+current.id).then(()=>notify('Ссылка скопирована')).catch(()=>notify('Не удалось скопировать ссылку'))}><Share2 size={18}/>{note||'Поделиться'}</button></div>
+        </div></dialog>}
     </div>
   );
 }
