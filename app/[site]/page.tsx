@@ -7,5 +7,5 @@ export default async function Page({params}:{params:Promise<{site:string}>}){
  if([400,404].includes(r.status))notFound()
  if(!r.ok)throw Error('Сайт временно недоступен')
  const doc=await r.json()
- return <main style={{position:'relative',zIndex:1}}><title>{doc.title}</title><div style={{background:'#17221d',color:'white',padding:10,textAlign:'center',fontSize:13}}>Пользовательский сайт · <a href="/maker" style={{color:'#bfeb92'}}>TELEJKA Site Maker</a></div><SiteView doc={doc}/></main>
+ return <main style={{position:'relative',zIndex:1}}><title>{doc.title}</title><SiteView doc={doc}/></main>
 }
