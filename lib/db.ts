@@ -92,13 +92,6 @@ export function ensureDatabase() {
  }
  if((await tx`INSERT INTO telejka_migrations(name) VALUES('secondary-admin-20261212') ON CONFLICT DO NOTHING RETURNING name`).length){
  await tx`CREATE TABLE telejka_auth.site_admins(user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE)`;
- const granted=await tx`WITH added AS (
- INSERT INTO telejka_auth.site_admins(user_id)
- SELECT u.id FROM users u JOIN telejka_auth.owner_account o ON o.singleton JOIN users main ON main.id=o.user_id
- WHERE main.name='АлександрПугин' AND u.id<>main.id AND u.name='Александр Пугин'
- AND u.name_key='александр пугин' AND u.created_at<'2026-12-12T15:01:12Z' RETURNING user_id)
- UPDATE users SET verified=true WHERE id IN (SELECT user_id FROM added) RETURNING verified`;
- console.info('SecondaryAdminDec12',granted.length===1?'confirmed':'unmatched');
  }
  const [commerceDone]=await tx`SELECT 1 FROM telejka_migrations WHERE name='commerce-v1'`;if(!commerceDone){await tx.unsafe(await readFile(join(process.cwd(),'db','commerce.sql'),'utf8'));await tx`INSERT INTO telejka_migrations(name) VALUES('commerce-v1')`;}
         const [videoDone]=await tx`SELECT 1 FROM telejka_migrations WHERE name='video-discounts-v1'`;if(!videoDone){await tx.unsafe(await readFile(join(process.cwd(),'db','video-discounts.sql'),'utf8'));await tx`INSERT INTO telejka_migrations(name) VALUES('video-discounts-v1')`;}
