@@ -4,9 +4,10 @@ import {ArrowUp,ArrowDown,Trash2,Plus,Eye,Save,Globe} from 'lucide-react'
 import type {Site} from '@/lib/sites'
 import {api,errorText} from '@/components/shared'
 import {SiteView} from '@/components/site-view'
+import {uploadFiles} from '@/components/media'
 import './maker.css'
 const empty:Site={title:'Мой сайт',bg:'#faf9f4',ink:'#192921',accent:'#38694e',blocks:[]}
-const kinds={title:'Заголовок',text:'Текст',image:'Фото',button:'Кнопка',line:'Линия'}
+const kinds={title:'Заголовок',text:'Текст',image:'Фото / GIF',button:'Кнопка',line:'Линия'}
 type Block=Site['blocks'][number]
 export default function Maker(){
  const [doc,set]=useState(empty),[key,slug]=useState(''),[saved,lock]=useState(false),[busy,wait]=useState(false),[preview,show]=useState(false),[msg,say]=useState(''),[list,all]=useState<{slug:string,title:string,published:boolean}[]>([])
@@ -18,7 +19,7 @@ export default function Maker(){
  return <main className="maker"><header><a href="/feed">← TELEJKA</a><strong>Site Maker</strong><button onClick={()=>show(!preview)}><Eye size={16}/>{preview?'Редактор':'Просмотр'}</button><button disabled={busy||!key} onClick={()=>save('save')}><Save size={16}/>Сохранить</button><button className="publish" disabled={busy||!key} onClick={()=>save('publish')}><Globe size={16}/>Опубликовать</button></header>
  {msg&&<p role="status">{msg}</p>}
  {live&&<p><a target="_blank" rel="noopener" href={'/'+key}>telejka.vercel.app/{key} ↗</a> <button disabled={busy} onClick={()=>save('hide')}>Снять с публикации</button></p>}
- <div className={preview?'wide':'workspace'}>{!preview&&<aside>
+ <div className={preview?'wide':'workspace'}>{!preview&&<aside inert={busy}>
  <select aria-label="Мои сайты" value={saved?key:''} disabled={busy} onChange={async e=>{const k=e.target.value;wait(true);try{set(k?await api<Site>('sites/'+k):empty);slug(k);lock(!!k);say('')}catch(e){say(errorText(e))}finally{wait(false)}}}><option value="">＋ Новый сайт</option>{list.map(s=><option key={s.slug} value={s.slug}>{s.title} · /{s.slug}</option>)}</select>
  <label>Название<input value={doc.title} maxLength={100} onChange={e=>set({...doc,title:e.target.value})}/></label>
  <label>telejka.vercel.app/<input placeholder="название-сайта" disabled={saved||busy} value={key} onChange={e=>slug(e.target.value.toLowerCase().replace(/\s/g,'-'))}/></label>
@@ -27,6 +28,14 @@ export default function Maker(){
  {doc.blocks.map((b,i)=>{function patch(p:Partial<Block>){update(doc.blocks.map((v,j)=>j===i?{...v,...p}:v))}function move(j:number){const a=[...doc.blocks];a.splice(i,1);a.splice(j,0,b);update(a)}
  return <section key={i}><div><strong>{kinds[b.kind]}</strong><button aria-label="Выше" disabled={!i} onClick={()=>move(i-1)}><ArrowUp size={15}/></button><button aria-label="Ниже" disabled={i===doc.blocks.length-1} onClick={()=>move(i+1)}><ArrowDown size={15}/></button><button aria-label="Удалить блок" onClick={()=>update(doc.blocks.filter((_,j)=>i!==j))}><Trash2 size={15}/></button></div>
  {b.kind!=='line'&&<><textarea aria-label={kinds[b.kind]} value={b.text} onChange={e=>patch({text:e.target.value})}/><select aria-label="Выравнивание" value={b.align} onChange={e=>patch({align:e.target.value as Block['align']})}><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select></>}
- {['image','button'].includes(b.kind)&&<input aria-label="Ссылка HTTPS" placeholder="https://" value={b.url} onChange={e=>patch({url:e.target.value})}/>}</section>})}</aside>}
- <article>{doc.blocks.length?<SiteView doc={doc}/>:<p>Добавьте первый блок, чтобы начать</p>}</article></div></main>
+ {b.kind==='image'&&<label className="maker-file">{b.imageId||b.url?'Заменить изображение':'Выбрать фото или GIF'}
+ <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={async e=>{
+ const file=e.target.files?.[0];e.target.value='';if(!file)return
+ if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)||!file.size||file.size>25*1024*1024){say('Выберите JPG, PNG, WebP или GIF до 25 МБ.');return}
+ wait(true);say('Загружаем изображение…')
+ try{const img=new Image();const src=URL.createObjectURL(file);try{img.src=src;await img.decode()}catch{throw Error('Не удалось открыть изображение.')}finally{URL.revokeObjectURL(src)}
+ const [item]=await uploadFiles([file]);patch({imageId:item.id,url:'',text:b.text===kinds.image?file.name:b.text})}catch(err){say(errorText(err))}finally{wait(false)}
+ }}/><small>JPG, PNG, WebP, GIF · до 25 МБ</small></label>}
+ {b.kind==='button'&&<input aria-label="Ссылка HTTPS" placeholder="https://" value={b.url} onChange={e=>patch({url:e.target.value})}/>}</section>})}</aside>}
+ <article>{doc.blocks.length?<SiteView doc={doc} editing/>:<p>Добавьте первый блок, чтобы начать</p>}</article></div></main>
 }

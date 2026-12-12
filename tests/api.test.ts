@@ -1587,6 +1587,16 @@ test(
     const gifId=gifUpload.body.id;
     await request('uploads/'+gifId+'/0','POST',{data:gifBytes.toString('base64')},alice.cookie);
     await request('uploads/'+gifId+'/complete','POST',{},alice.cookie);
+    const imageDoc={...site,blocks:[{kind:'image',imageId:gifId,url:'',text:'GIF',align:'center'}]};
+    const imagePath=origin+'/api/sites/public/image/'+gifId;
+    assert.equal((await request('sites/pictures','POST',{doc:imageDoc,action:'publish',create:true},bob.cookie)).status,400);
+    assert.equal((await request('sites/pictures','POST',{doc:imageDoc,action:'save',create:true},alice.cookie)).status,200);
+    assert.equal((await fetch(imagePath)).status,404);
+    assert.equal((await request('sites/pictures','POST',{doc:imageDoc,action:'publish',create:false},alice.cookie)).status,200);
+    const picture=await fetch(imagePath);assert.equal(picture.headers.get('content-type'),'image/gif');
+    assert.deepEqual(Buffer.from(await picture.arrayBuffer()),gifBytes);
+    await request('sites/pictures','POST',{doc:imageDoc,action:'hide',create:false},alice.cookie);
+    assert.equal((await fetch(imagePath)).status,404);
     assert.equal((await request('gifs','POST',{uploadId:gifId,title:'Коллекция тест'},bob.cookie)).status,400);
     assert.equal((await request('gifs','POST',{uploadId:gifId,title:'Коллекция тест'},alice.cookie)).status,200);
     assert.ok((await request('gifs?q='+encodeURIComponent('Коллекция'),'GET',undefined,bob.cookie)).body.some((g:any)=>g.id===gifId));
