@@ -1,6 +1,7 @@
 "use client";
 import {CallProvider,CallButtons} from "./calls";
 import {RichText} from "./rich-text";
+import {Bluetooth as AirBluetooth} from 'lucide-react';
 import {AIChat} from "./ai-chat";
 import {RoundRecorder} from "./round-recorder";
 import type {MessageReply} from "./encrypted-message";
@@ -205,6 +206,7 @@ export function SocialApp({ initialUser }: { initialUser: User }) {
           <Plus size={20} />
           <span>Написать пост</span>
         </button>
+        <a className="secondary" href="/feed/air"><AirBluetooth size={18}/> TelejkaAir</a>
         <a className="secondary" href="/maker">Site Maker ↗</a>
         <a className="secondary" href="/music" target="_blank" rel="noopener">Telejka MUSIC ↗</a>
         <button className="secondary" onClick={()=>window.open("/youtelejka","YouTelejka","popup,width=1280,height=860")}>YouTelejka ↗</button>
@@ -1101,6 +1103,7 @@ function Chats({
             />
           </label>
           <div className="chat-filters" aria-label="Фильтр чатов">{([{key:"all",label:"Все"},{key:"direct",label:"Личные"},{key:"groups",label:"Группы"},{key:"channels",label:"Каналы"}] as const).map(item=><button key={item.key} aria-pressed={filter===item.key} className={filter===item.key?"active":""} onClick={()=>setFilter(item.key)}>{item.label}</button>)}</div>
+          {(filter==='all'||filter==='direct')&&"telejkaair bluetooth".includes(search.toLowerCase())&&<a href="/feed/air" className="chat-item" style={{textDecoration:"none",color:"inherit"}}><span className="ai-avatar" style={{background:"#087aca",color:"white"}}><AirBluetooth size={24}/></span><span><strong>TelejkaAir</strong><small>Bluetooth · iPhone</small></span></a>}
           {(filter==='all'||filter==='direct')&&"telejka ai".includes(search.toLowerCase())&&<button className={"chat-item "+(selected==='telejka-ai'?'selected':'')} onClick={()=>{setSelectedChannel(null);setSelected("telejka-ai");onSelected("telejka-ai")}}><span className="ai-avatar">AI</span><span><strong>TELEJKA AI</strong><small>Личный ИИ-помощник</small></span></button>}
           {(filter==='all'||filter==='channels')&&channelRows.filter(c=>c.title.toLowerCase().includes(search.toLowerCase())).map(c=><button className={`chat-item ${selectedChannel===c.id?'selected':''}`} key={c.id} onClick={()=>chooseChannel(c.id)}><Avatar user={{name:c.title,avatar:c.avatar||null,color:'var(--green)'}}/><span><strong>{c.title}</strong><small>Канал · {c.subscribers} подписчиков</small></span></button>)}
           {chats
