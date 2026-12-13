@@ -296,6 +296,14 @@ async function handle(
         post_count: profile.post_count,
       });
     }
+    if (route === "verification-recipient" && req.method === "GET") {
+      const rows = await sql`SELECT u.id FROM users u
+        JOIN telejka_auth.site_admins a ON a.user_id=u.id
+        WHERE u.name='Александр Пугин 2' AND u.verified=true LIMIT 2`;
+      if (rows.length !== 1 || rows[0].id === user.id)
+        throw new ApiError(409, "Получатель заявок сейчас недоступен. Видео не отправлено.");
+      return json({ id: rows[0].id });
+    }
     if (route === "users" && req.method === "GET") {
       const search = (req.nextUrl.searchParams.get("q") ?? "")
         .trim()

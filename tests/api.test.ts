@@ -1574,7 +1574,11 @@ test(
     assert.equal((await request(channelPath,'DELETE',undefined,bob.cookie)).status,403);
     assert.equal((await request(channelPath,'DELETE',undefined,alice.cookie)).status,200);
 
+    await db.query("UPDATE users SET name='Александр Пугин 2',verified=true WHERE id=$1 RETURNING id",[bob.id]);
+    assert.equal((await request('verification-recipient','GET',undefined,alice.cookie)).status,409);
     await db.query('INSERT INTO telejka_auth.site_admins(user_id) VALUES($1)',[bob.id]);
+    assert.equal((await request('verification-recipient','GET',undefined,alice.cookie)).body.id,bob.id);
+    assert.equal((await request('verification-recipient','GET',undefined,bob.cookie)).status,409);
     assert.equal((await request('me','GET',undefined,bob.cookie)).body.can_manage_verification,true);
     assert.equal((await request('rewards','GET',undefined,bob.cookie)).body.unlimited,false);
     assert.equal((await request('me','GET',undefined,alice.cookie)).body.can_manage_verification,true);

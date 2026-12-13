@@ -1,4 +1,5 @@
 "use client";
+import { VerificationRequest } from "./verification-request";
 import {CallProvider,CallButtons} from "./calls";
 import {RichText} from "./rich-text";
 import {Bluetooth as AirBluetooth} from 'lucide-react';
@@ -1014,6 +1015,7 @@ function Profile({
         </button>
       </form>
       <div className="section-pad">
+        {!user.verified && <VerificationRequest user={user} />}
         <ProfileMusic userId={user.id} />
       </div>
       <FollowControl target={user.id} userId={user.id}/>{user.can_manage_verification&&<a className="secondary admin-link" href="/admin">Редактор сайта</a>}<GlassSettings/>
