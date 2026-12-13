@@ -4,7 +4,7 @@ import {z} from 'zod'
 import {formats} from './site-formats'
 const color=z.string().regex(/^#[0-9a-f]{6}$/i)
 const slug=z.string().regex(/^[a-zа-яё0-9][a-zа-яё0-9-]{1,48}[a-zа-яё0-9]$/).refine(s=>!['api','register','feed','admin','adadmin','music','youtelejka','maker','public','login','auth','settings','support'].includes(s))
-const schema=z.object({title:z.string().trim().min(1).max(100),bg:color,ink:color,accent:color,divider:color.optional(),panel:color.optional(),icons:color.optional(),progress:color.optional(),blocks:z.array(z.object({kind:z.enum(['title','text','image','audio','video','button','line']),width:z.number().int().min(10).max(100).optional(),lineColor:color.optional(),mediaId:z.uuid().optional(),imageId:z.uuid().optional(),text:z.string().max(4000),url:z.string().max(2048).refine(s=>!s||/^https:\/\//i.test(s)&&URL.canParse(s)),align:z.enum(['left','center','right'])})).max(80)})
+const schema=z.object({title:z.string().trim().min(1).max(100),bg:color,ink:color,accent:color,divider:color.optional(),panel:color.optional(),playerBg:color.optional(),icons:color.optional(),progress:color.optional(),blocks:z.array(z.object({kind:z.enum(['title','text','image','audio','video','button','line']),width:z.number().int().min(10).max(100).optional(),lineColor:color.optional(),mediaId:z.uuid().optional(),imageId:z.uuid().optional(),text:z.string().max(4000),url:z.string().max(2048).refine(s=>!s||/^https:\/\//i.test(s)&&URL.canParse(s)),align:z.enum(['left','center','right'])})).max(80)})
 export type Site=z.infer<typeof schema>
 export async function sites(req:Request,path:string[],input:unknown,user:string){
  const sql=db(),send=(v:unknown,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}})

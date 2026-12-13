@@ -1569,7 +1569,7 @@ test(
     assert.equal((await request('uploads/'+dubId,'GET',undefined,outsider.cookie)).status,200);
     assert.equal((await request('uploads/'+vid+'/video-details','POST',{...multilingual,audioTracks:[{language:'en',label:'English',uploadId:musicFiles[0]}]},alice.cookie)).status,400);
     const byCategory=await request('posts?videos=true&category='+encodeURIComponent('Обучение'),'GET',undefined,alice.cookie);assert.ok(byCategory.body.some((p:any)=>p.attachments.some((a:any)=>a.id===vid)));
-    const site={title:'Test',divider:'#889988',panel:'#101010',icons:'#ffffff',progress:'#ffaa00',bg:'#ffffff',ink:'#111111',accent:'#334455',blocks:[{kind:'title',text:'Hi',url:'',align:'left'}]};
+    const site={title:'Test',divider:'#889988',panel:'#101010',playerBg:'#362244',icons:'#ffffff',progress:'#ffaa00',bg:'#ffffff',ink:'#111111',accent:'#334455',blocks:[{kind:'title',text:'Hi',url:'',align:'left'}]};
     const saveSite=(cookie:string,action:string,create=false)=>request('sites/test-site','POST',{doc:site,action,create},cookie);
     assert.equal((await saveSite(alice.cookie,'save',true)).status,200);
     assert.equal((await request('sites/public/test-site')).status,404);
