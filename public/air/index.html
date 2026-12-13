@@ -121,6 +121,14 @@
         width: 100%;
         align-content: start;
       }
+      #pair button,
+      #pair input {
+        max-width: 100%;
+        margin: 2px 0;
+      }
+      #pair details button {
+        width: 100%;
+      }
       #qr {
         width: min(100%, 248px, 42dvh) !important;
         height: auto !important;
@@ -197,6 +205,7 @@
       <p id="status" role="status"></p>
       <p id="error" role="alert"></p>
       <section id="home">
+        <button id="invitation" hidden>Принять приглашение</button>
         <h1>Чат по Wi-Fi</h1>
         <p>
           Подключите оба телефона к одной сети. Сообщения идут напрямую между
@@ -227,11 +236,13 @@
           autocomplete="nickname"
         />
         <button id="create">Создать чат</button
-        ><button id="join" class="light">Присоединиться</button>
+        ><button id="join" class="light">Присоединиться</button
+        ><button id="paste" class="light">Вставить приглашение</button>
         <small
-          >Выберите разные кнопки и по очереди отсканируйте коды внутри
-          приложения. Разрешите камеру и доступ к локальной сети. Не закрывайте
-          чат — история исчезнет.</small
+          >На первом телефоне создай чат. На втором нажми «Присоединиться» и
+          наведи камеру на первый код. Ответный QR сканируй на первом телефоне
+          внутри приложения. Разрешите камеру и доступ к локальной сети. Не
+          закрывайте чат — история исчезнет.</small
         >
         <small id="offline"></small
         ><a href="/feed/air">Bluetooth для двух iPhone</a>
@@ -239,7 +250,28 @@
       <section hidden id="pair">
         <canvas hidden id="qr"></canvas
         ><video hidden id="camera" autoplay muted playsinline></video
-        ><button hidden id="scan">Сканировать ответ</button
+        ><button hidden id="scan">Сканировать ответ</button>
+        <button hidden id="copy" class="light">Скопировать ссылку</button>
+        <input
+          hidden
+          readonly
+          id="manual"
+          aria-label="Ссылка для копирования"
+        />
+        <details id="fallback">
+          <summary>Подключиться без сканирования</summary>
+          <p id="help"></p>
+          <input
+            id="link"
+            type="text"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="Вставь ссылку сюда"
+          />
+          <button id="apply">Применить ссылку</button>
+        </details>
+        <button id="retry" hidden>Включить камеру</button
         ><small
           >Показывайте код только собеседнику. Камера нужна для чтения QR и не
           передаёт видео.</small

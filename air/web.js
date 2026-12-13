@@ -93,6 +93,12 @@ function stopCamera() {
   video.hidden = true;
 }
 function reset(reason = "") {
+  el("copy").hidden = el("manual").hidden = el("retry").hidden = true;
+  el("manual").value = el("link").value = "";
+  el("fallback").open = false;
+  el("fallback").hidden = false;
+  el("invitation").hidden = true;
+  el("apply").onclick = null;
   current?.stop();
   const old = pc;
   pc = null;
@@ -193,9 +199,123 @@ async function camera(conn) {
     stream.getTracks().forEach((t) => t.stop());
     return;
   }
+  video.hidden = false;
   video.srcObject = stream;
   video.muted = true;
   await video.play();
+}
+const base = location.origin + location.pathname + "#air=";
+async function encode(sdp, offer) {
+  let bytes = new TextEncoder().encode(sdp),
+    format = "R";
+  if (window.CompressionStream) {
+    const packed = await new Response(
+      new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate")),
+    ).arrayBuffer();
+    if (packed.byteLength < bytes.length) {
+      bytes = new Uint8Array(packed);
+      format = "Z";
+    }
+  }
+  return (
+    base +
+    (offer ? "O" : "A") +
+    format +
+    btoa(String.fromCharCode(...bytes))
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replace(/=+$/, "")
+  );
+}
+async function decode(value, offer) {
+  if (value.startsWith(offer ? "Air1:O" : "Air1:A")) return value.slice(6);
+  if (!value.startsWith(base + (offer ? "O" : "A")) || value.length > 5000)
+    throw Error();
+  const packed = value.slice(base.length + 1);
+  const bytes = Uint8Array.from(
+    atob(packed.slice(1).replaceAll("-", "+").replaceAll("_", "/")),
+    (x) => x.charCodeAt(0),
+  );
+  if (packed[0] === "R") return new TextDecoder().decode(bytes);
+  if (packed[0] !== "Z") throw Error();
+  const reader = new Blob([bytes])
+    .stream()
+    .pipeThrough(new DecompressionStream("deflate"))
+    .getReader();
+  let text = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return text;
+    text += new TextDecoder().decode(value);
+    if (text.length > 3000) {
+      await reader.cancel();
+      throw Error();
+    }
+  }
+}
+function copyLink(value) {
+  el("copy").hidden = false;
+  el("copy").textContent = "Скопировать ссылку";
+  el("copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      el("copy").textContent = "Скопировано";
+    } catch {
+      el("manual").hidden = false;
+      el("manual").value = value;
+      el("manual").select();
+    }
+  };
+}
+function receiveLink(conn, offer) {
+  let busy = false;
+  const receive = async (value) => {
+    if (pc !== conn || busy) return;
+    busy = true;
+    let sdp;
+    try {
+      sdp = await decode(value.trim(), offer);
+      if (
+        sdp.length > 3000 ||
+        !/^m=application /m.test(sdp) ||
+        /^m=(?!application )/m.test(sdp)
+      )
+        throw Error();
+    } catch {
+      busy = false;
+      if (pc === conn)
+        status(
+          offer
+            ? "Нужна ссылка создателя чата."
+            : "Нужна ответная ссылка второго телефона.",
+        );
+      return;
+    }
+    if (pc !== conn) return;
+    stopCamera();
+    el("fallback").hidden =
+      el("scan").hidden =
+      el("qr").hidden =
+      el("copy").hidden =
+      el("manual").hidden =
+      el("retry").hidden =
+        true;
+    try {
+      status("Подключаемся…");
+      await conn.setRemoteDescription({
+        type: offer ? "offer" : "answer",
+        sdp,
+      });
+      if (offer && pc === conn) await display(conn, false);
+    } catch (e) {
+      if (pc === conn) fail(e);
+    }
+  };
+  el("help").textContent = offer
+    ? "Попроси создателя чата скопировать ссылку и прислать её тебе."
+    : "Вставь ответную ссылку от второго телефона здесь, в исходном окне.";
+  el("apply").onclick = () => receive(el("link").value);
+  return receive;
 }
 async function display(conn, offer) {
   status("Создаём код…");
@@ -211,21 +331,32 @@ async function display(conn, offer) {
   });
   if (pc !== conn) return;
   const sdp = conn.localDescription.sdp;
-  if (!sdp.includes("a=candidate:")) throw Error();
-  await QR.toCanvas(el("qr"), "Air1:" + (offer ? "O" : "A") + sdp, {
+  if (!sdp.includes("a=candidate:")) {
+    reset(
+      "Браузер не видит локальную сеть. Разреши доступ к локальной сети и проверь Wi-Fi на обоих телефонах.",
+    );
+    return;
+  }
+  const value = await encode(sdp, offer);
+  if (pc !== conn) return;
+  copyLink(value);
+  if (offer) receiveLink(conn, false);
+  await QR.toCanvas(el("qr"), value, {
     scale: 8,
     margin: 6,
     errorCorrectionLevel: "L",
   });
   if (pc !== conn) return;
   // Keep the high-resolution bitmap, but let the viewport determine its size.
+  video.hidden = true;
   el("qr").removeAttribute("style");
   el("qr").hidden = false;
+  el("pair").scrollTop = 0;
   el("scan").hidden = !offer;
   status(
     offer
       ? "Покажи код второму телефону. Когда появится ответ, отсканируй его."
-      : "Покажи этот код создателю чата.",
+      : "На первом телефоне нажми «Сканировать ответ» и наведи камеру на этот код.",
   );
 }
 async function scan(conn, offer) {
@@ -236,12 +367,33 @@ async function scan(conn, offer) {
       : "Наведи камеру на ответный код",
   );
   video.hidden = false;
-  if (!video.srcObject) await camera(conn);
+  el("pair").scrollTop = 0;
+  const receive = receiveLink(conn, offer);
+  el("copy").hidden = el("manual").hidden = true;
+  el("retry").hidden = true;
+  try {
+    if (!video.srcObject) await camera(conn);
+    else await video.play();
+  } catch {
+    if (pc !== conn) return;
+    stopCamera();
+    status("Камера недоступна. Вставь ссылку или разреши камеру.");
+    el("fallback").open = true;
+    el("retry").hidden = false;
+    el("retry").onclick = () => scan(conn, offer);
+    return;
+  }
   if (pc !== conn) return;
   const canvas = document.createElement("canvas"),
     ctx = canvas.getContext("2d", { willReadFrequently: true });
+  let detector = null,
+    reading = false;
+  try {
+    if (window.BarcodeDetector)
+      detector = new BarcodeDetector({ formats: ["qr_code"] });
+  } catch {}
   reader = setInterval(async () => {
-    if (!video.videoWidth || video.readyState < 2) return;
+    if (!video.videoWidth || video.readyState < 2 || reading) return;
     const side = Math.min(video.videoWidth, video.videoHeight);
     const size = (canvas.width = canvas.height = Math.min(900, side));
     ctx.drawImage(
@@ -255,33 +407,26 @@ async function scan(conn, offer) {
       size,
       size,
     );
-    const code = jsQR(ctx.getImageData(0, 0, size, size).data, size, size, {
-      inversionAttempts: "dontInvert",
-    })?.data;
-    if (!code?.startsWith(offer ? "Air1:O" : "Air1:A")) return;
-    stopCamera();
-    const sdp = code.slice(6);
-    if (
-      sdp.length > 3000 ||
-      !/^m=application /m.test(sdp) ||
-      /^m=(?!application )/m.test(sdp)
-    ) {
-      reset("Некорректный код");
-      return;
-    }
+    reading = true;
     try {
-      status("Подключаемся…");
-      await conn.setRemoteDescription({
-        type: offer ? "offer" : "answer",
-        sdp,
-      });
-      if (offer && pc === conn) await display(conn, false);
-    } catch (e) {
-      if (pc === conn) fail(e);
+      let code;
+      if (detector) {
+        try {
+          code = (await detector.detect(canvas))[0]?.rawValue;
+        } catch {
+          detector = null;
+        }
+      }
+      code ??= jsQR(ctx.getImageData(0, 0, size, size).data, size, size, {
+        inversionAttempts: "dontInvert",
+      })?.data;
+      if (code) await receive(code);
+    } finally {
+      reading = false;
     }
   }, 220);
 }
-async function start(host) {
+async function start(host, manual = false, invite = "") {
   prepareSound();
   me = el("name").value.trim();
   if (!me) {
@@ -294,7 +439,7 @@ async function start(host) {
   } catch {}
   reset();
   show("pair");
-  status("Разреши камеру для QR-кода");
+  status("Подготовка подключения…");
   let conn;
   try {
     conn = pc = new RTCPeerConnection({ iceServers: [] });
@@ -305,7 +450,6 @@ async function start(host) {
         );
     };
     timer = setTimeout(() => reset("Код истёк. Создайте чат заново."), 120000);
-    await camera(conn);
     if (pc !== conn) return;
     if (host) {
       bind(conn.createDataChannel("air"));
@@ -315,10 +459,38 @@ async function start(host) {
       conn.ondatachannel = (e) => {
         if (pc === conn) bind(e.channel);
       };
-      await scan(conn, true);
+      if (manual) {
+        const receive = receiveLink(conn, true);
+        status("Приглашение в чат");
+        el("fallback").open = true;
+        if (invite) await receive(invite);
+      } else await scan(conn, true);
     }
   } catch (e) {
     if (!conn || pc === conn) fail(e);
+  }
+}
+el("paste").onclick = () => start(false, true);
+if (location.hash.startsWith("#air=")) {
+  const invite = location.href;
+  history.replaceState(null, "", location.pathname);
+  el("install").open = false;
+  if (invite.startsWith(base + "O")) {
+    el("invitation").hidden = false;
+    el("invitation").onclick = () => start(false, true, invite);
+    status("Введи имя и прими приглашение");
+  } else {
+    status("Скопируй ответ и вставь его в исходном окне создателя чата.");
+    el("invitation").hidden = false;
+    el("invitation").textContent = "Скопировать ответ";
+    el("invitation").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(invite);
+        status("Ответ скопирован");
+      } catch {
+        prompt("Скопируй ответ", invite);
+      }
+    };
   }
 }
 el("create").onclick = () => start(true);
