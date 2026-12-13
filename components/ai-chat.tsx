@@ -137,19 +137,14 @@ export function AIChat({
       const context: AiMessage[] = [];
       let size = 0;
       for (const m of rows.slice(-24).reverse()) {
-        if (size + m.content.length > 6000) break;
-        context.unshift({ role: m.role, content: m.content });
-        size += m.content.length;
+        const remaining = 10000 - size;
+        if (remaining <= 0) break;
+        const part = m.content.slice(0, Math.min(remaining, 8000));
+        context.unshift({ role: m.role, content: part });
+        size += part.length;
       }
       const answer = await askAI(
-        [
-          {
-            role: "system",
-            content:
-              "Ты TELEJKA AI, дружелюбный помощник. Отвечай по-русски, кратко и понятно. Не выдумывай факты. У тебя нет доступа к интернету и чужим перепискам.",
-          },
-          ...context,
-        ],
+        context,
         (value) => {
           if (alive.current) setStatus(value);
         },
@@ -195,10 +190,13 @@ export function AIChat({
       </header>
       <div className="messages ai-messages">
         <section className="ai-intro">
-          <p>Вижу свежие посты. Спросите, что обсуждали за неделю или о чём пишет @автор.</p>
           <p>
-            Текст, фото, голосовые фразы и выборка из ленты обрабатываются в облаке. В браузере
-            сохраняется только текст. ИИ может ошибаться.
+            Вижу свежие посты. Спросите, что обсуждали за неделю или о чём пишет
+            @автор.
+          </p>
+          <p>
+            Текст, фото, голосовые фразы и выборка из ленты обрабатываются в
+            облаке. В браузере сохраняется только текст. ИИ может ошибаться.
           </p>
         </section>
         {messages.map((m, i) => (

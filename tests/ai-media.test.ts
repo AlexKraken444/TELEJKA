@@ -103,15 +103,21 @@ test("AI photo and voice requests require a session and use separate formats", a
     mode: "chat",
     messages: [{ role: "user", content: "а что последнее в ленте написано?" }],
   };
-  assert.equal(
-    (await (await send(JSON.stringify(latest))).json()).text,
-    "Александр Пугин 2 [пишет](https://telejka.vercel.app/feed?mention=demo) «feed marker»",
-  );
-  assert.equal(
-    (await (await send(JSON.stringify({ ...latest, voice: true }))).json())
-      .text,
-    "Александр Пугин 2 пишет «feed marker»",
-  );
+  for (const voice of [false, true]) {
+    const response = await send(JSON.stringify({ ...latest, voice }));
+    assert.equal((await response.json()).text, "Description");
+    assert.deepEqual(payload.messages.at(-1), latest.messages[0]);
+    assert.match(payload.messages[0].content, /личном чате/);
+    if (voice) assert.match(payload.messages[0].content, /вслух/);
+  }
+  const dialogue = [
+    { role: "user", content: "Я закончил трек" },
+    { role: "assistant", content: "Как назвал?" },
+    { role: "user", content: "Пока не знаю, есть идеи?" },
+  ];
+  await send(JSON.stringify({ mode: "chat", messages: dialogue }));
+  assert.deepEqual(payload.messages.slice(-3), dialogue);
+  assert.match(payload.messages[0].content, /личном чате/);
   search = true;
   assert.equal(
     (await send(JSON.stringify({ ...chat, image: undefined }))).status,
