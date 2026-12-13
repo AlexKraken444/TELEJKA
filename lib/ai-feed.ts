@@ -1,0 +1,47 @@
+import { db } from "./db";
+import { z } from "zod";
+
+export async function aiFeed(input: unknown, viewer: string) {
+  const sql = db();
+  const { author, topic, days, mine, offset } = z
+    .object({
+      author: z.string().trim().max(64).default(""),
+      topic: z.string().trim().max(100).default(""),
+      days: z.number().int().min(0).max(3650).default(0),
+      mine: z.boolean().default(false),
+      offset: z.number().int().min(0).max(100000).default(0),
+    })
+    .parse(input);
+  const name = author.replace(/^@/, "").toLowerCase();
+  const profiles =
+    mine || name
+      ? await sql`SELECT (u.name_key=${name}) AS exact,u.name,u.bio,u.verified,(SELECT count(*)::int FROM posts p WHERE p.user_id=u.id) AS post_count
+ FROM users u WHERE telejka_can_view(u.id,${viewer}::uuid) AND
+ (CASE WHEN ${mine} THEN u.id=${viewer}::uuid ELSE strpos(u.name_key,${name})>0 END)
+ ORDER BY (u.name_key=${name}) DESC,u.name LIMIT 5`
+      : [];
+  const names = profiles.map((u) => u.name);
+  if (profiles[0]?.exact) {
+    names.splice(1);
+    profiles.splice(1);
+  }
+  if ((mine || name) && !names.length) return { profiles: [], posts: [] };
+  const digest = !name && !mine && !topic && !offset && days > 0;
+  const posts = await sql`WITH visible AS (
+ SELECT p.id,u.name,p.body,p.created_at,
+ (SELECT count(*)::int FROM likes WHERE post_id=p.id) AS likes,
+ (SELECT count(*)::int FROM comments WHERE post_id=p.id) AS comments
+ FROM posts p JOIN users u ON u.id=p.user_id
+ WHERE telejka_can_view(p.user_id,${viewer}::uuid)
+ ${digest ? sql`AND NOT u.is_private` : sql``}
+ ${names.length ? sql`AND u.name IN ${sql(names)}` : sql``}
+ ${days ? sql`AND p.created_at>=now()-${days}::int*interval '1 day'` : sql``}
+ ${topic ? sql`AND strpos(lower(p.body),lower(${topic}::text))>0` : sql``}
+ ), ranked AS (
+ SELECT *,row_number() OVER(ORDER BY created_at DESC,id DESC) AS recent,
+ row_number() OVER(ORDER BY comments*2+likes DESC,created_at DESC,id DESC) AS popular,
+ count(*) OVER() AS total FROM visible)
+ SELECT id,name,created_at,likes,comments,total::int,left(body,${digest ? 360 : 1100}) AS body
+ FROM ranked WHERE ${!digest} OR recent<=7 OR popular<=4 ORDER BY recent LIMIT 12 OFFSET ${offset}`;
+  return { profiles, posts, days, offset, asOf: new Date().toISOString() };
+}

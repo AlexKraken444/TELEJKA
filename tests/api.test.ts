@@ -1138,6 +1138,12 @@ test(
       undefined,
       outsider.cookie,
     );
+    const lookup=(cookie:string)=>request("ai-feed","POST",{author:"Алиса"},cookie)
+    assert.equal((await lookup(outsider.cookie)).body.profiles.length,0)
+    assert.equal((await lookup(bob.cookie)).body.profiles[0].name,"Алиса")
+    const digest=await request("ai-feed","POST",{days:7},outsider.cookie)
+    assert.equal(digest.status,200)
+    assert.ok(!digest.body.posts.some((p:any)=>p.name==="Алиса"))
     assert.equal(locked.body.can_view, false);
     assert.equal(locked.body.bio, "");
     assert.equal(locked.body.post_count, 0);

@@ -1,3 +1,4 @@
+import {aiFeed} from "@/lib/ai-feed";
 import {sites} from "@/lib/sites";
 import {commentGif} from "@/lib/comment-gif";
 import {noteDatabaseFailure} from '@/lib/db';
@@ -241,6 +242,7 @@ async function handle(
       path[0] === "uploads" ? 1200 : writing ? 120 : 360,
       60,
     );
+    if(route==="ai-feed" && req.method==="POST") return json(await aiFeed(input,user.id));
     if(path[0]==="sites") return sites(req,path,input,user.id);
     const community = await communityApi(req, path, input, user.id);
     if (community) return community;
