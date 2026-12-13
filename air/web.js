@@ -80,7 +80,8 @@ let pc,
   sequence = 0;
 const pending = new Map();
 function show(page) {
-  for (const id of ["home", "pair", "chat"]) el(id).hidden = id !== page;
+  for (const id of ["home", "pair", "chat", "optics"])
+    el(id).hidden = id !== page;
   el("exit").hidden = page === "home";
 }
 function status(text) {
@@ -99,6 +100,8 @@ function reset(reason = "") {
   el("fallback").hidden = false;
   el("invitation").hidden = true;
   el("apply").onclick = null;
+  el("note").value = el("received").textContent = "";
+  el("letter").hidden = el("received").hidden = true;
   current?.stop();
   const old = pc;
   pc = null;
@@ -359,7 +362,38 @@ async function display(conn, offer) {
       : "На первом телефоне нажми «Сканировать ответ» и наведи камеру на этот код.",
   );
 }
-async function scan(conn, offer) {
+el("optical").onclick = () => {
+  reset();
+  show("optics");
+  status("Передача по QR · без сети");
+};
+el("encode").onclick = async () => {
+  const text = el("note").value.trim();
+  if (!text) {
+    el("note").focus();
+    return;
+  }
+  await QR.toCanvas(el("letter"), "AirText:" + text, {
+    scale: 8,
+    margin: 5,
+    errorCorrectionLevel: "M",
+  });
+  el("letter").removeAttribute("style");
+  el("letter").hidden = false;
+  el("letter").scrollIntoView({ block: "nearest" });
+};
+el("note").oninput = () => {
+  el("letter").hidden = true;
+};
+el("decode").onclick = () => {
+  prepareSound();
+  show("pair");
+  el("fallback").hidden = true;
+  const session = { close() {} };
+  pc = session;
+  void scan(session, true, true);
+};
+async function scan(conn, offer, optical = false) {
   el("qr").hidden = el("scan").hidden = true;
   status(
     offer
@@ -368,7 +402,22 @@ async function scan(conn, offer) {
   );
   video.hidden = false;
   el("pair").scrollTop = 0;
-  const receive = receiveLink(conn, offer);
+  if (optical) status("Наведи камеру на QR с текстом");
+  const receive = optical
+    ? (value) => {
+        if (pc !== conn || !value.startsWith("AirText:") || value.length > 168)
+          return;
+        stopCamera();
+        pc = null;
+        peer = "QR";
+        el("received").textContent = value.slice(8);
+        el("received").hidden = false;
+        el("letter").hidden = true;
+        show("optics");
+        status("Сообщение получено");
+        void ring().catch(() => {});
+      }
+    : receiveLink(conn, offer);
   el("copy").hidden = el("manual").hidden = true;
   el("retry").hidden = true;
   try {
@@ -377,6 +426,10 @@ async function scan(conn, offer) {
   } catch {
     if (pc !== conn) return;
     stopCamera();
+    if (optical) {
+      reset("Разреши камеру для чтения QR.");
+      return;
+    }
     status("Камера недоступна. Вставь ссылку или разреши камеру.");
     el("fallback").open = true;
     el("retry").hidden = false;

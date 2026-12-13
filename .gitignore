@@ -9,3 +9,5 @@ test-results/
 .backend-1234news/
 
 /public/air/bundle.js
+
+*.apk.idsig

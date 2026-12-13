@@ -129,6 +129,30 @@
       #pair details button {
         width: 100%;
       }
+      .native {
+        background: white;
+        text-decoration: none;
+        padding: 14px;
+        border-radius: 18px;
+        font-weight: 650;
+      }
+      #optics {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        padding: 14px 0;
+      }
+      #note,
+      #received {
+        padding: 15px;
+        border: 0;
+        border-radius: 14px;
+        font: inherit;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        background: white;
+      }
+      #letter,
       #qr {
         width: min(100%, 248px, 42dvh) !important;
         height: auto !important;
@@ -206,7 +230,15 @@
       <p id="error" role="alert"></p>
       <section id="home">
         <button id="invitation" hidden>Принять приглашение</button>
-        <h1>Чат по Wi-Fi</h1>
+        <h1>Без Wi-Fi</h1>
+        <a class="native" href="/feed/air">Скачать Bluetooth-чат</a>
+        <button id="optical">Передать текст по QR</button>
+        <small
+          >Без сети и установки. Получатель сканирует каждое сообщение отдельно.
+          Сначала откройте эту страницу на обоих телефонах с интернетом.</small
+        >
+        <small id="offline"></small>
+        <h2>Чат по Wi-Fi</h2>
         <p>
           Подключите оба телефона к одной сети. Сообщения идут напрямую между
           устройствами.
@@ -244,8 +276,19 @@
           внутри приложения. Разрешите камеру и доступ к локальной сети. Не
           закрывайте чат — история исчезнет.</small
         >
-        <small id="offline"></small
-        ><a href="/feed/air">Bluetooth для двух iPhone</a>
+      </section>
+      <section hidden id="optics">
+        <p>Код содержит открытый текст. Показывай его только собеседнику.</p>
+        <textarea
+          id="note"
+          maxlength="160"
+          placeholder="Текст до 160 символов"
+          rows="3"
+        ></textarea>
+        <button id="encode">Показать QR</button
+        ><button class="light" id="decode">Прочитать QR</button>
+        <canvas hidden id="letter"></canvas>
+        <p id="received" hidden></p>
       </section>
       <section hidden id="pair">
         <canvas hidden id="qr"></canvas
