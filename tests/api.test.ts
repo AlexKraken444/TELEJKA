@@ -1569,16 +1569,16 @@ test(
     assert.equal((await request('uploads/'+dubId,'GET',undefined,outsider.cookie)).status,200);
     assert.equal((await request('uploads/'+vid+'/video-details','POST',{...multilingual,audioTracks:[{language:'en',label:'English',uploadId:musicFiles[0]}]},alice.cookie)).status,400);
     const byCategory=await request('posts?videos=true&category='+encodeURIComponent('Обучение'),'GET',undefined,alice.cookie);assert.ok(byCategory.body.some((p:any)=>p.attachments.some((a:any)=>a.id===vid)));
-    const site={title:'Test',bg:'#ffffff',ink:'#111111',accent:'#334455',blocks:[{kind:'title',text:'Hi',url:'',align:'left'}]};
+    const site={title:'Test',divider:'#889988',panel:'#101010',icons:'#ffffff',progress:'#ffaa00',bg:'#ffffff',ink:'#111111',accent:'#334455',blocks:[{kind:'title',text:'Hi',url:'',align:'left'}]};
     const saveSite=(cookie:string,action:string,create=false)=>request('sites/test-site','POST',{doc:site,action,create},cookie);
     assert.equal((await saveSite(alice.cookie,'save',true)).status,200);
     assert.equal((await request('sites/public/test-site')).status,404);
     assert.equal((await saveSite(bob.cookie,'publish')).status,409);
-    const clip={kind:'video',mediaId:vid,text:'Clip',url:'',align:'left'};
+    const clip={kind:'video',width:65,mediaId:vid,text:'Clip',url:'',align:'left'};
     const sound={...clip,kind:'audio',mediaId:dubId};site.blocks.push(clip,sound);
     assert.equal((await request('sites/public/video/'+vid)).status,404);
     assert.equal((await saveSite(alice.cookie,'publish')).status,200);
-    assert.equal((await request('sites/public/test-site')).body.title,'Test');
+    assert.deepEqual((await request('sites/public/test-site')).body,site);
     for(const file of [clip,sound]){
       const res=await fetch(origin+'/api/sites/public/'+file.kind+'/'+file.mediaId,{headers:{Range:'bytes=0-0'}});
       assert.equal(res.status,206);

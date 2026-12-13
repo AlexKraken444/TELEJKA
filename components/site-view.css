@@ -1,0 +1,38 @@
+.site-player .telejka-player,
+.site-player .telejka-player-controls,
+.site-player .media-download-menu {
+  background: var(--panel-color) !important;
+  color: var(--icon-color) !important;
+}
+.site-player .telejka-player-controls {
+  flex-wrap: wrap;
+  justify-content: center;
+  box-sizing: border-box;
+}
+.site-player .telejka-player-controls input[type="range"] {
+  accent-color: var(--progress-color) !important;
+  flex-basis: 60px;
+}
+html body .site-player .telejka-player :is(button, a, span, svg) {
+  color: var(--icon-color) !important;
+  -webkit-text-fill-color: var(--icon-color) !important;
+}
+html body .site-player .telejka-player svg {
+  stroke: currentColor !important;
+}
+html body .site-player .telejka-player button {
+  background: color-mix(in srgb, var(--icon-color) 12%, transparent) !important;
+}
+.site-player {
+  container-type: inline-size;
+}
+@container (max-width:320px) {
+  .site-player .telejka-player-controls input[type="range"] {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .site-player .telejka-player-controls {
+    padding: 4px;
+    gap: 3px;
+  }
+}

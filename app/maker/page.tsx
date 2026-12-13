@@ -25,9 +25,14 @@ export default function Maker(){
  <label>Название<input value={doc.title} maxLength={100} onChange={e=>set({...doc,title:e.target.value})}/></label>
  <label>telejka.vercel.app/<input placeholder="название-сайта" disabled={saved||busy} value={key} onChange={e=>slug(e.target.value.toLowerCase().replace(/\s/g,'-'))}/></label>
  <div>{(['bg','ink','accent'] as const).map((k,i)=><label key={k}>{['Фон','Текст','Кнопки'][i]}<input type="color" value={doc[k]} onChange={e=>set({...doc,[k]:e.target.value})}/></label>)}</div>
+ <details><summary>Полосы и плеер TELEJKA</summary>
+ <div>{([['divider','Разделители','#bfc5bf'],['panel','Панель','#15251d'],['icons','Иконки и время','#ffffff'],['progress','Перемотка','#a4cc72']] as const).map(([field,label,fallback])=><label key={field}>{label}<input type="color" value={doc[field]??fallback} onChange={e=>set({...doc,[field]:e.target.value})}/></label>)}</div>
+ </details>
  <strong>Добавить блок</strong><div>{(Object.keys(kinds) as Block['kind'][]).map(kind=><button key={kind} onClick={()=>update([...doc.blocks,{kind,text:kinds[kind],url:'',align:'left'}])}><Plus size={14}/>{kinds[kind]}</button>)}</div>
  {doc.blocks.map((b,i)=>{function patch(p:Partial<Block>){update(doc.blocks.map((v,j)=>j===i?{...v,...p}:v))}function move(j:number){const a=[...doc.blocks];a.splice(i,1);a.splice(j,0,b);update(a)}
  return <section key={i}><div><strong>{kinds[b.kind]}</strong><button aria-label="Выше" disabled={!i} onClick={()=>move(i-1)}><ArrowUp size={15}/></button><button aria-label="Ниже" disabled={i===doc.blocks.length-1} onClick={()=>move(i+1)}><ArrowDown size={15}/></button><button aria-label="Удалить блок" onClick={()=>update(doc.blocks.filter((_,j)=>i!==j))}><Trash2 size={15}/></button></div>
+ {b.kind==='line'&&<div><label>Цвет полосы<input type="color" value={b.lineColor??doc.divider??'#bfc5bf'} onChange={e=>patch({lineColor:e.target.value})}/></label>{b.lineColor&&<button onClick={()=>patch({lineColor:undefined})}>Общий цвет</button>}</div>}
+ {(b.kind==='image'||b.kind==='video')&&<><label>Ширина · {b.width?b.width+'%':'Авто'}<input type="range" min="10" max="100" value={b.width??100} onChange={e=>patch({width:Number(e.target.value)})}/></label><div>{[25,50,75,100].map(width=><button key={width} onClick={()=>patch({width})}>{width}%</button>)}<button onClick={()=>patch({width:undefined})}>Авто</button></div></>}
  {b.kind!=='line'&&<><textarea aria-label={kinds[b.kind]} value={b.text} onChange={e=>patch({text:e.target.value})}/><select aria-label="Выравнивание" value={b.align} onChange={e=>patch({align:e.target.value as Block['align']})}><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select></>}
  {(b.kind==='image'||b.kind==='audio'||b.kind==='video')&&<label className="maker-file">{b.imageId||b.url||b.mediaId?'Заменить файл':'Выбрать файл'}
  <input type="file" accept={formats[b.kind].join(',')} onChange={async e=>{
