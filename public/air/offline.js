@@ -1,4 +1,4 @@
-const cache = "air-web-1";
+const cache = "air-web-2";
 const files = [
   "index.html",
   "air.webmanifest",
@@ -16,7 +16,9 @@ self.addEventListener("install", (e) =>
       .then(() => self.skipWaiting()),
   ),
 );
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (e) =>
+  e.waitUntil(Promise.all([self.clients.claim(), caches.delete("air-web-1")])),
+);
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || !files.includes(e.request.url)) return;
   e.respondWith(

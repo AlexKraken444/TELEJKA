@@ -1,4 +1,7 @@
 import QR from "qrcode";
+import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
+import wasmBinary from "zxing-wasm/reader/zxing_reader.wasm";
+prepareZXingModule({ overrides: { wasmBinary } });
 import jsQR from "jsqr";
 const el = (id) => document.getElementById(id);
 window.addEventListener("beforeinstallprompt", (event) => {
@@ -89,6 +92,7 @@ function status(text) {
 }
 function stopCamera() {
   clearInterval(reader);
+  reader = null;
   video.srcObject?.getTracks().forEach((t) => t.stop());
   video.srcObject = null;
   video.hidden = true;
@@ -195,7 +199,11 @@ document.querySelector("form").onsubmit = (e) => {
 };
 async function camera(conn) {
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } },
+    video: {
+      facingMode: { ideal: "environment" },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+    },
     audio: false,
   });
   if (pc !== conn) {
@@ -204,6 +212,13 @@ async function camera(conn) {
   }
   video.hidden = false;
   video.srcObject = stream;
+  try {
+    const track = stream.getVideoTracks()[0];
+    if (track.getCapabilities?.().focusMode?.includes("continuous"))
+      void track
+        .applyConstraints({ advanced: [{ focusMode: "continuous" }] })
+        .catch(() => {});
+  } catch {}
   video.muted = true;
   await video.play();
 }
@@ -439,45 +454,66 @@ async function scan(conn, offer, optical = false) {
   if (pc !== conn) return;
   const canvas = document.createElement("canvas"),
     ctx = canvas.getContext("2d", { willReadFrequently: true });
-  let detector = null,
-    reading = false;
-  try {
-    if (window.BarcodeDetector)
-      detector = new BarcodeDetector({ formats: ["qr_code"] });
-  } catch {}
-  reader = setInterval(async () => {
-    if (!video.videoWidth || video.readyState < 2 || reading) return;
-    const side = Math.min(video.videoWidth, video.videoHeight);
-    const size = (canvas.width = canvas.height = Math.min(900, side));
-    ctx.drawImage(
-      video,
-      (video.videoWidth - side) / 2,
-      (video.videoHeight - side) / 2,
-      side,
-      side,
-      0,
-      0,
-      size,
-      size,
-    );
+  let reading = false,
+    frames = 0,
+    useWasm = true;
+  const loop = (reader = setInterval(async () => {
+    if (reading || pc !== conn || reader !== loop) return;
+    if (video.paused) {
+      void video.play().catch(() => {});
+      return;
+    }
+    if (!video.videoWidth || video.readyState < 2) return;
     reading = true;
     try {
+      const w = video.videoWidth,
+        h = video.videoHeight;
+      const scale = Math.min(1, (++frames % 3 ? 1600 : 960) / Math.max(w, h));
+      const width = Math.round(w * scale),
+        height = Math.round(h * scale);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      ctx.drawImage(video, 0, 0, width, height);
+      const frame = ctx.getImageData(0, 0, width, height);
       let code;
-      if (detector) {
+      if (useWasm) {
         try {
-          code = (await detector.detect(canvas))[0]?.rawValue;
+          code = (
+            await readBarcodes(frame, {
+              formats: ["QRCode"],
+              tryHarder: true,
+              tryRotate: true,
+              tryInvert: true,
+              maxNumberOfSymbols: 1,
+            })
+          )[0]?.text;
         } catch {
-          detector = null;
+          useWasm = false;
         }
       }
-      code ??= jsQR(ctx.getImageData(0, 0, size, size).data, size, size, {
-        inversionAttempts: "dontInvert",
-      })?.data;
-      if (code) await receive(code);
+      if (!code && (!useWasm || frames % 3 === 0))
+        code = jsQR(frame.data, width, height)?.data;
+      if (pc !== conn || reader !== loop) return;
+      if (code) {
+        if (optical && !code.startsWith("AirText:"))
+          status(
+            "Это не сообщение. Покажи QR из раздела «Передать текст по QR».",
+          );
+        else if (!optical && code.startsWith("AirText:"))
+          status(
+            "Это сообщение. Открой «Прочитать QR» в разделе передачи текста.",
+          );
+        else await receive(code);
+      } else if (frames === 16)
+        status(
+          "Покажи весь QR с белыми краями. Если он размыт, немного отодвинь телефон.",
+        );
     } finally {
       reading = false;
     }
-  }, 220);
+  }, 220));
 }
 async function start(host, manual = false, invite = "") {
   prepareSound();
