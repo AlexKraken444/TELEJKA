@@ -116,7 +116,19 @@
       details p {
         margin: 10px 0;
       }
-      canvas,
+      #pair {
+        grid-template-columns: minmax(0, 1fr);
+        width: 100%;
+        align-content: start;
+      }
+      #qr {
+        width: min(100%, 248px, 42dvh) !important;
+        height: auto !important;
+        aspect-ratio: 1;
+        display: block;
+        margin: auto;
+        background: white;
+      }
       video {
         width: min(100%, 340px, 50dvh);
         margin: auto;

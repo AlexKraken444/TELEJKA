@@ -213,11 +213,13 @@ async function display(conn, offer) {
   const sdp = conn.localDescription.sdp;
   if (!sdp.includes("a=candidate:")) throw Error();
   await QR.toCanvas(el("qr"), "Air1:" + (offer ? "O" : "A") + sdp, {
-    width: 800,
-    margin: 4,
+    scale: 8,
+    margin: 6,
     errorCorrectionLevel: "L",
   });
   if (pc !== conn) return;
+  // Keep the high-resolution bitmap, but let the viewport determine its size.
+  el("qr").removeAttribute("style");
   el("qr").hidden = false;
   el("scan").hidden = !offer;
   status(
