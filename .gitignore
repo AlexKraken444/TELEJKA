@@ -7,3 +7,5 @@ node_modules/
 test-results/
 .local-db/
 .backend-1234news/
+
+/public/air/bundle.js

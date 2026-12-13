@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import CoreBluetooth
 import Combine
@@ -58,6 +59,14 @@ final class Radio: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     private var frames = Frames()
     private var queue: [Data] = []
     private var writing = false
+    private var sound:AVAudioPlayer?
+    private func ring(){
+        if sound == nil, let url=Bundle.main.url(forResource:"message",withExtension:"mp3"){
+            sound=try? AVAudioPlayer(contentsOf:url)
+        }
+        sound?.currentTime=0
+        sound?.play()
+    }
     private var timeout: Timer?
 
     func start(host: Bool) {
@@ -225,6 +234,7 @@ final class Radio: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
                 peer = String(msg.text.prefix(24));phase = .chat;timeout?.invalidate()
             case "text" where phase == .chat && msg.text.utf8.count<=2000:
                 if !lines.contains(where:{$0.id == msg.id}) {
+                    ring()
                     append(Line(id:msg.id,body:msg.text,mine:false,delivered:true))
                 }
                 enqueue(Packet(kind:"ack",text:"",id:msg.id))

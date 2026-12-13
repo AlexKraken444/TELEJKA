@@ -9,13 +9,19 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "test": "node --import tsx --test tests/*.test.ts",
-    "db:local": "node scripts/local-db.mjs"
+    "db:local": "node scripts/local-db.mjs",
+    "build:air": "esbuild air/web.js --bundle --minify --outfile=public/air/bundle.js",
+    "prebuild": "npm run build:air",
+    "predev": "npm run build:air"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
+    "esbuild": "^0.27.4",
+    "jsqr": "^1.4.0",
     "lucide-react": "1.42.0",
     "next": "16.3.4",
     "postgres": "^3.4.7",
+    "qrcode": "^1.5.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "sharp": "^0.35.4",
