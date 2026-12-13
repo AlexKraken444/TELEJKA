@@ -3,14 +3,9 @@ html:root body .site-player .telejka-player > video {
   background: var(--player-bg) !important;
   color: var(--icon-color) !important;
 }
-.site-player[data-custom-bg] .telejka-player-controls {
-  margin: 6px;
-  width: auto;
-  border-radius: 12px;
-}
 html:root body .site-player .telejka-player .telejka-player-controls,
 .site-player .media-download-menu {
-  background: var(--panel-color) !important;
+  background: var(--player-bg) !important;
   color: var(--icon-color) !important;
 }
 .site-player .telejka-player-controls {
@@ -18,7 +13,10 @@ html:root body .site-player .telejka-player .telejka-player-controls,
   justify-content: center;
   box-sizing: border-box;
 }
-.site-player .telejka-player-controls input[type="range"] {
+html:root:root body .site-player .telejka-player-controls input[type="range"] {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
   accent-color: var(--progress-color) !important;
   flex-basis: 60px;
 }

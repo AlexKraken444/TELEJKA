@@ -67,7 +67,6 @@ export function SiteView({
               b.mediaId && (
                 <div
                   className="site-player"
-                  data-custom-bg={doc.playerBg ? "true" : undefined}
                   style={
                     {
                       display: "inline-block",
@@ -76,7 +75,6 @@ export function SiteView({
                       maxWidth: b.kind === "audio" ? 520 : 960,
                       textAlign: "left",
                       "--player-bg": doc.playerBg ?? doc.panel ?? "#15251d",
-                      "--panel-color": doc.panel ?? "#15251d",
                       "--icon-color": doc.icons ?? "#ffffff",
                       "--progress-color": doc.progress ?? "#a4cc72",
                     } as CSSProperties

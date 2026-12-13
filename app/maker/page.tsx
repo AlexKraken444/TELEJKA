@@ -26,8 +26,7 @@ export default function Maker(){
  <label>telejka.vercel.app/<input placeholder="название-сайта" disabled={saved||busy} value={key} onChange={e=>slug(e.target.value.toLowerCase().replace(/\s/g,'-'))}/></label>
  <div>{(['bg','ink','accent'] as const).map((k,i)=><label key={k}>{['Фон','Текст','Кнопки'][i]}<input type="color" value={doc[k]} onChange={e=>set({...doc,[k]:e.target.value})}/></label>)}</div>
  <details><summary>Полосы и плеер TELEJKA</summary>
- <div>{([['divider','Разделители','#bfc5bf'],['panel','Панель','#15251d'],['playerBg','Фон плеера',doc.panel??'#15251d'],['icons','Иконки и время','#ffffff'],['progress','Перемотка','#a4cc72']] as const).map(([field,label,fallback])=><label key={field}>{label}<input type="color" value={doc[field]??fallback} onChange={e=>set({...doc,[field]:e.target.value})}/></label>)}</div>
- {doc.playerBg&&<button onClick={()=>set({...doc,playerBg:undefined})}>Фон в цвет панели</button>}
+ <div>{([['divider','Разделители','#bfc5bf'],['playerBg','Фон плеера',doc.panel??'#15251d'],['icons','Иконки и время','#ffffff'],['progress','Перемотка','#a4cc72']] as const).map(([field,label,fallback])=><label key={field}>{label}<input type="color" value={doc[field]??fallback} onChange={e=>set({...doc,[field]:e.target.value})}/></label>)}</div>
  </details>
  <strong>Добавить блок</strong><div>{(Object.keys(kinds) as Block['kind'][]).map(kind=><button key={kind} onClick={()=>update([...doc.blocks,{kind,text:kinds[kind],url:'',align:'left'}])}><Plus size={14}/>{kinds[kind]}</button>)}</div>
  {doc.blocks.map((b,i)=>{function patch(p:Partial<Block>){update(doc.blocks.map((v,j)=>j===i?{...v,...p}:v))}function move(j:number){const a=[...doc.blocks];a.splice(i,1);a.splice(j,0,b);update(a)}
