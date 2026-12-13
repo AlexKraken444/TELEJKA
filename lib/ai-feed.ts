@@ -3,8 +3,22 @@ import { z } from "zod";
 
 export async function aiFeed(input: unknown, viewer: string) {
   const sql = db();
-  const { author, topic, days, mine, offset, overview, oldest, from, until } = z
+  const {
+    comments,
+    postId,
+    author,
+    topic,
+    days,
+    mine,
+    offset,
+    overview,
+    oldest,
+    from,
+    until,
+  } = z
     .object({
+      comments: z.boolean().default(false),
+      postId: z.uuid().optional(),
       author: z.string().trim().max(64).default(""),
       topic: z.string().trim().max(100).default(""),
       overview: z.boolean().default(false),
@@ -29,7 +43,24 @@ export async function aiFeed(input: unknown, viewer: string) {
     names.splice(1);
     profiles.splice(1);
   }
-  if ((mine || name) && !names.length) return { profiles: [], posts: [] };
+  if ((mine || name) && !names.length)
+    return { profiles: [], posts: [], replies: [] };
+  if (comments || postId) {
+    const replies =
+      await sql`SELECT c.id,c.body,c.created_at,c.edited_at,u.name,p.id AS post_id,
+      owner.name AS post_author,left(p.body,220) AS post_excerpt,count(*) OVER()::int AS total
+      FROM comments c JOIN users u ON u.id=c.user_id
+      JOIN posts p ON p.id=c.post_id JOIN users owner ON owner.id=p.user_id
+      WHERE telejka_can_view(p.user_id,${viewer}::uuid) AND telejka_can_view(c.user_id,${viewer}::uuid)
+      ${postId ? sql`AND p.id=${postId}::uuid` : sql``}
+      ${names.length ? sql`AND u.name IN ${sql(names)}` : sql``}
+      ${topic ? sql`AND strpos(lower(c.body),lower(${topic}::text))>0` : sql``}
+      ${days ? sql`AND c.created_at>=now()-${days}::int*interval '1 day'` : sql``}
+      ${from ? sql`AND c.created_at >= (${from}::date::timestamp AT TIME ZONE 'Europe/Moscow')` : sql``}
+      ${until ? sql`AND c.created_at < ((${until}::date+1)::timestamp AT TIME ZONE 'Europe/Moscow')` : sql``}
+      ORDER BY (c.created_at,c.id) ${oldest ? sql`ASC` : sql`DESC`} LIMIT 20 OFFSET ${offset}`;
+    return { replies, offset, oldest };
+  }
   const digest = !name && !mine && !topic && !offset && overview && !oldest;
   const posts = await sql`WITH visible AS (
  SELECT p.id,u.name,p.body,p.created_at,
@@ -47,7 +78,13 @@ export async function aiFeed(input: unknown, viewer: string) {
  SELECT *,row_number() OVER(ORDER BY created_at DESC,id DESC) AS recent,
  row_number() OVER(ORDER BY comments*2+likes DESC,created_at DESC,id DESC) AS popular,
  count(*) OVER() AS total FROM visible)
- SELECT id,name,created_at,likes,comments,total::int,left(body,${digest ? 360 : 1100}) AS body
+ SELECT id,name,created_at,likes,comments,total::int,left(body,${digest ? 360 : 1100}) AS body,
+ COALESCE((SELECT json_agg(sample) FROM (
+   SELECT u.name,left(c.body,180) AS excerpt,c.created_at FROM comments c JOIN users u ON u.id=c.user_id
+   WHERE c.post_id=ranked.id AND telejka_can_view(c.user_id,${viewer}::uuid)
+   ${digest ? sql`AND NOT u.is_private` : sql``}
+   ORDER BY c.created_at DESC,c.id DESC LIMIT 2
+ ) sample),'[]'::json) AS recent_replies
  FROM ranked WHERE ${!digest} OR recent<=7 OR popular<=4 ORDER BY recent ${oldest ? sql`DESC` : sql`ASC`} LIMIT 12 OFFSET ${offset}`;
   return {
     profiles,

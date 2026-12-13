@@ -132,6 +132,14 @@ test(
     assert.equal((await request('notifications','POST',{},bob.cookie)).body.length,0);
     const commentMention=await request('posts/'+mentionPost.body.id+'/comments','POST',{body:'Привет @[Борис]'},alice.cookie);
     assert.ok(commentMention.status<300);
+    const replies=async(cookie:string,params:object)=>(await request("ai-feed","POST",{comments:true,...params},cookie)).body.replies
+    const thread=await replies(bob.cookie,{postId:mentionPost.body.id})
+    assert.equal(thread[0].name,"Алиса")
+    assert.equal(thread[0].body,"Привет @[Борис]")
+    assert.equal((await archive({overview:true}))[0].recent_replies[0].excerpt,thread[0].body)
+    assert.equal((await replies(bob.cookie,{author:"Алиса",topic:"Борис"}))[0].post_id,mentionPost.body.id)
+    assert.deepEqual(await replies(bob.cookie,{postId:mentionPost.body.id,offset:20}),[])
+
     assert.ok((await request('notifications','POST',{},bob.cookie)).body.some((n:any)=>n.comment_id&&n.post_id===mentionPost.body.id));
     await request('posts/'+mentionPost.body.id,'DELETE',undefined,alice.cookie);
     const channelData={name:'Канал Алисы',description:'Видео об искусстве',avatar:null,color:'#438458'};
@@ -1151,6 +1159,14 @@ test(
     const digest=await request("ai-feed","POST",{days:7},outsider.cookie)
     assert.equal(digest.status,200)
     assert.ok(!digest.body.posts.some((p:any)=>p.name==="Алиса"))
+    const privatePost=await db.query<{id:string}>("INSERT INTO posts(user_id,body) VALUES($1,'private-test') RETURNING id",[alice.id])
+    const publicPost=await db.query<{id:string}>("INSERT INTO posts(user_id,body) VALUES($1,'public-test') RETURNING id",[bob.id])
+    for(const [postId,writer] of [[privatePost.rows[0].id,bob.id],[publicPost.rows[0].id,alice.id]]){
+      await db.query("INSERT INTO comments(post_id,user_id,body) VALUES($1,$2,'private reply')",[postId,writer])
+      assert.deepEqual(await replies(outsider.cookie,{postId}),[])
+      assert.equal((await replies(bob.cookie,{postId}))[0].body,'private reply')
+      await db.query("DELETE FROM posts WHERE id=$1",[postId])
+    }
     assert.equal(locked.body.can_view, false);
     assert.equal(locked.body.bio, "");
     assert.equal(locked.body.post_count, 0);
