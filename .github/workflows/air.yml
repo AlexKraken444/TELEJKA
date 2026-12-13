@@ -1,0 +1,27 @@
+name: Build TelejkaAir
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['air/ios/**', '.github/workflows/air.yml']
+permissions:
+  contents: write
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash air/ios/build.sh
+      - name: Publish iPhone package
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view air-ios >/dev/null 2>&1; then
+            gh release upload air-ios air/ios/TelejkaAir.ipa --clobber
+          else
+            gh release create air-ios air/ios/TelejkaAir.ipa --target "$GITHUB_SHA" --latest=false --title "TelejkaAir · iPhone" --notes "iOS 16+. Для установки на каждый iPhone необходима подпись Apple ID."
+          fi
