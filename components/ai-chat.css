@@ -79,3 +79,12 @@ html:root:root body .ai-voice button.ai-end {
   background: #bd2835 !important;
   color: white !important;
 }
+
+html body .ai-messages .message p :is(strong, em, a) {
+  display: inline !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  color: inherit !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+}

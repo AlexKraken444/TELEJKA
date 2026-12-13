@@ -1,4 +1,10 @@
-import { feedPrompt, lookup, searchTool } from "@/lib/ai-context";
+import {
+  asksLatest,
+  latestAnswer,
+  feedPrompt,
+  lookup,
+  searchTool,
+} from "@/lib/ai-context";
 import { NextRequest, NextResponse } from "next/server";
 import { fetchSessionUser } from "@/lib/session-user";
 import { z } from "zod";
@@ -168,6 +174,11 @@ export async function POST(req: NextRequest) {
         : m,
     );
     const social = mode === "chat" && service === "telejka";
+    if (social && !image && asksLatest(messages[messages.length - 1].content)) {
+      return json({
+        text: latestAnswer(await lookup(token, { days: 0 }, req.signal), voice),
+      });
+    }
     const context = social ? await lookup(token, { days: 7 }, req.signal) : "";
     const prompt =
       system +

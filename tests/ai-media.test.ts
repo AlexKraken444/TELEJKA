@@ -30,6 +30,8 @@ test("AI photo and voice requests require a session and use separate formats", a
       return Response.json({
         posts: [
           {
+            name: "Александр Пугин 2",
+            id: "demo",
             body: JSON.parse(String(init.body)).author
               ? "search result"
               : "feed marker",
@@ -97,6 +99,19 @@ test("AI photo and voice requests require a session and use separate formats", a
   );
   assert.equal(payload.messages.at(-1).content, chat.messages[0].content);
   assert.ok(JSON.stringify(payload.messages).includes("feed marker"));
+  const latest = {
+    mode: "chat",
+    messages: [{ role: "user", content: "а что последнее в ленте написано?" }],
+  };
+  assert.equal(
+    (await (await send(JSON.stringify(latest))).json()).text,
+    "Александр Пугин 2 [пишет](https://telejka.vercel.app/feed?mention=demo) «feed marker»",
+  );
+  assert.equal(
+    (await (await send(JSON.stringify({ ...latest, voice: true }))).json())
+      .text,
+    "Александр Пугин 2 пишет «feed marker»",
+  );
   search = true;
   assert.equal(
     (await send(JSON.stringify({ ...chat, image: undefined }))).status,
