@@ -2,7 +2,7 @@
 import {TelejkaPlayer} from "./telejka-player";
 import {useVideoAmbient} from "./use-video-ambient";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Paperclip, X } from "lucide-react";
+import { ExternalLink, Paperclip, X } from "lucide-react";
 import { api, errorText } from "./shared";
 import { bytes64, from64, encryptFile, decryptFile } from "@/lib/crypto-chat";
 export type Attachment = {
@@ -141,10 +141,12 @@ export async function uploadFiles(
   }
   return attachments;
 }
-export function MediaList({items=[],onOpenVideo}:{items?:Attachment[];onOpenVideo?:(file:Attachment)=>void}){
+export function MediaList({items=[],onOpenVideo,youPostId}:{items?:Attachment[];youPostId?:string;onOpenVideo?:(file:Attachment)=>void}){
  const track=useRef<HTMLDivElement>(null);const [index,setIndex]=useState(0);const album=items.length>1;
  function move(n:number){track.current?.scrollTo({left:n*track.current.clientWidth,behavior:'smooth'})}
- return <div className={album?'media-album':'media-single'}><div ref={track} className={album?'media-list carousel-track':'media-list'} onScroll={e=>{if(album)setIndex(Math.round(e.currentTarget.scrollLeft/e.currentTarget.clientWidth))}}>{items.slice(0,4).map(item=><div className="carousel-slide" key={item.id}><Media item={item} onOpenVideo={onOpenVideo}/></div>)}</div>{album&&<div className="carousel-controls"><button type="button" disabled={index===0} onClick={()=>move(index-1)} aria-label="Предыдущее вложение">‹</button><span aria-live="polite">{index+1} / {Math.min(items.length,4)}</span><button type="button" disabled={index>=Math.min(items.length,4)-1} onClick={()=>move(index+1)} aria-label="Следующее вложение">›</button></div>}</div>
+ return <div className={album?'media-album':'media-single'}><div ref={track} className={album?'media-list carousel-track':'media-list'} onScroll={e=>{if(album)setIndex(Math.round(e.currentTarget.scrollLeft/e.currentTarget.clientWidth))}}>{items.slice(0,4).map(item=><div className="carousel-slide" key={item.id}><Media item={item} onOpenVideo={onOpenVideo}/>{youPostId && item.mime.startsWith("video/") && (
+ <a className="feed-you-link" href={"/youtelejka?"+new URLSearchParams({v:youPostId,file:item.id})} target="_blank" rel="noopener noreferrer">Смотреть в YouTelejka <ExternalLink size={16} aria-hidden="true"/></a>
+ )}</div>)}</div>{album&&<div className="carousel-controls"><button type="button" disabled={index===0} onClick={()=>move(index-1)} aria-label="Предыдущее вложение">‹</button><span aria-live="polite">{index+1} / {Math.min(items.length,4)}</span><button type="button" disabled={index>=Math.min(items.length,4)-1} onClick={()=>move(index+1)} aria-label="Следующее вложение">›</button></div>}</div>
 }
 const attachmentCache=new Map<string,Blob>();let cacheSize=0;
 const pendingAttachments=new Map<string,Promise<Blob>>();

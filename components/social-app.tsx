@@ -710,7 +710,7 @@ function PostCard({
         </div>
         <>{post.poll_id?<InlinePoll id={post.poll_id} user={user}/>:<p className="post-body">{<RichText text={post.body}/>}</p>}</>
         {post.is_repost&&<RepostCard id={post.repost_id}/>}
-        <MediaList items={post.attachments} onOpenVideo={file=>openVideo(post,file.id)}/>{post.edited_at&&<small className="edited-label">отредактировано</small>}<PostTools post={post} userId={user.id} onChange={onChange}/>
+        <MediaList items={post.attachments} youPostId={post.id} onOpenVideo={file=>openVideo(post,file.id)}/>{post.edited_at&&<small className="edited-label">отредактировано</small>}<PostTools post={post} userId={user.id} onChange={onChange}/>
         <Reactions
           path={"posts/" + post.id}
           initial={post.reactions}

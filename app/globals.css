@@ -3440,3 +3440,5 @@ html:root:root body .music-app .music-screen .ms-play{width:70px;height:70px;bac
 @media(min-width:900px){.music-screen .ms-inner{width:min(1140px,96%);display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:auto 1fr;gap:0 7%;padding-bottom:8vh}.ms-inner>.ms-row{grid-column:1/-1}.ms-art,.ms-list{width:min(100%,70dvh)}.ms-bottom{align-self:center}.ms-bottom h2{font-size:34px!important}.ms-time{margin-bottom:24px}.ms-bottom{min-width:0}}
 
 .music-send{display:flex;align-items:center;justify-content:space-between;gap:14px}.music-modal textarea{width:100%;padding:12px;background:#202421;color:white;border:1px solid #ffffff30;border-radius:12px}.music-app~.modal-backdrop:has(.share-dialog),body>.modal-backdrop:has(.share-dialog){z-index:2147483640!important}.music-modal section{max-height:85dvh;overflow:auto}
+
+.carousel-slide .feed-you-link{display:inline-flex;align-items:center;gap:7px;min-height:40px;margin-top:4px;padding:0 4px;color:inherit;font-size:14px;font-weight:600;text-decoration:none}.carousel-slide .feed-you-link:hover,.carousel-slide .feed-you-link:focus-visible{text-decoration:underline;text-underline-offset:3px}

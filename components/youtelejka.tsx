@@ -30,6 +30,7 @@ export function YouTelejka() {
     [error, setError] = useState(""),
     [posts, setPosts] = useState<Post[]>([]),
     [selected, setSelected] = useState<Post | null>(null),
+    [linkedFile, setLinkedFile] = useState<string | null>(null),
     [query, setQuery] = useState(""),
     [search, setSearch] = useState(""),
     [mine, setMine] = useState(false),
@@ -187,16 +188,19 @@ export function YouTelejka() {
       void api<User>("users/" + encodeURIComponent(channelId))
         .then(setAuthor)
         .catch((e) => setError(errorText(e)));
-    const id = new URLSearchParams(location.search).get("v");
+    const params = new URLSearchParams(location.search);
+    const id = params.get("v");
     if (id)
       void api<Post>("posts/" + encodeURIComponent(id))
         .then((post) => {
+          setLinkedFile(params.get("file"));
           setSelected(post);
           remember("history", post.id);
         })
         .catch((e) => setError(errorText(e)));
   }, [user?.id, libraryReady]);
   function watch(post: Post) {
+    setLinkedFile(null);
     remember("history", post.id);
     setSelected(post);
     history.replaceState(null, "", "/youtelejka?v=" + post.id);
@@ -390,10 +394,11 @@ export function YouTelejka() {
             <div className="you-watch">
               <section>
                 <YouPlayer
-                  key={selected.id}
-                  file={selected.attachments?.find((f) =>
-                    f.mime.startsWith("video/"),
-                  )}
+                  key={selected.id + (linkedFile ?? "")}
+                  file={
+                    selected.attachments?.find(f => f.id === linkedFile && f.mime.startsWith("video/")) ??
+                    selected.attachments?.find(f => f.mime.startsWith("video/"))
+                  }
                   cover={selected.attachments?.find((f) =>
                     f.mime.startsWith("image/"),
                   )}
