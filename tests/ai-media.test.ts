@@ -24,8 +24,10 @@ test("AI photo and voice requests require a session and use separate formats", a
       }),
     );
   let search = false;
+  const queries: Record<string, unknown>[] = [];
   let payload: any, audio: FormData | undefined;
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if (url.endsWith("/ai-feed")) queries.push(JSON.parse(String(init.body)));
     if (url.endsWith("/ai-feed"))
       return Response.json({
         posts: [
@@ -118,6 +120,8 @@ test("AI photo and voice requests require a session and use separate formats", a
   await send(JSON.stringify({ mode: "chat", messages: dialogue }));
   assert.deepEqual(payload.messages.slice(-3), dialogue);
   assert.match(payload.messages[0].content, /личном чате/);
+  assert.ok(queries.every((q) => q.days === 0));
+  assert.ok(queries.some((q) => q.overview));
   search = true;
   assert.equal(
     (await send(JSON.stringify({ ...chat, image: undefined }))).status,

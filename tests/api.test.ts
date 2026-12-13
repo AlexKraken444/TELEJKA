@@ -121,6 +121,13 @@ test(
     const [alice, bob, vera, outsider] = accounts;
     const mentionPost=await request('posts','POST',{body:'@Борис @Борис привет'},alice.cookie);
     assert.equal(mentionPost.status,201);
+    await db.query("UPDATE posts SET created_at='2024-01-03T22:00:00Z' WHERE id=$1",[mentionPost.body.id])
+    const archive=async(params:object)=>(await request("ai-feed","POST",params,bob.cookie)).body.posts
+    assert.ok((await archive({overview:true})).some((p:any)=>p.id===mentionPost.body.id))
+    assert.equal((await archive({oldest:true}))[0].id,mentionPost.body.id)
+    assert.equal((await archive({from:'2024-01-04',until:'2024-01-04'}))[0].id,mentionPost.body.id)
+    assert.ok(!(await archive({days:7})).some((p:any)=>p.id===mentionPost.body.id))
+    await db.query("UPDATE posts SET created_at=now() WHERE id=$1",[mentionPost.body.id])
     assert.equal((await request('notifications','POST',{},bob.cookie)).body.filter((n:any)=>n.post_id===mentionPost.body.id).length,1);
     assert.equal((await request('notifications','POST',{},bob.cookie)).body.length,0);
     const commentMention=await request('posts/'+mentionPost.body.id+'/comments','POST',{body:'Привет @[Борис]'},alice.cookie);

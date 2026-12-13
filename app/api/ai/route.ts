@@ -177,7 +177,7 @@ export async function POST(req: NextRequest) {
     const latest =
       social && !image && asksLatest(messages[messages.length - 1].content);
     const context = social
-      ? await lookup(token, { days: latest ? 0 : 7 }, req.signal)
+      ? await lookup(token, { days: 0, overview: !latest }, req.signal)
       : "";
     const prompt = [
       system,
@@ -231,14 +231,15 @@ export async function POST(req: NextRequest) {
     let response = await complete(tools);
     if (tools && response.status === 400) response = await complete(false);
     let data = response.ok ? await response.json() : null;
-    const reply = data?.choices?.[0]?.message;
-    const call = reply?.tool_calls?.[0];
-    if (tools && call?.function?.name === "search_telejka") {
+    for (let round = 0; tools && round < 2; round++) {
+      const reply = data?.choices?.[0]?.message;
+      const call = reply?.tool_calls?.[0];
+      if (call?.function?.name !== "search_telejka") break;
       let args: unknown;
       try {
         args = JSON.parse(call.function.arguments);
       } catch {
-        args = { days: 7 };
+        args = { days: 0 };
       }
       const content = await lookup(token, args, req.signal);
       conversation.push(
@@ -249,7 +250,9 @@ export async function POST(req: NextRequest) {
         },
         { role: "tool", tool_call_id: call.id, content },
       );
-      response = await complete(false);
+      response = await complete(round === 0);
+      if (round === 0 && response.status === 400)
+        response = await complete(false);
       data = response.ok ? await response.json() : null;
     }
     if (!response.ok)

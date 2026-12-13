@@ -191,7 +191,7 @@ export function AIChat({
       <div className="messages ai-messages">
         <section className="ai-intro">
           <p>
-            Вижу свежие посты. Спросите, что обсуждали за неделю или о чём пишет
+            Ищу посты за всё время. Спросите, с чего началась лента или о чём пишет
             @автор.
           </p>
           <p>
