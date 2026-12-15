@@ -305,6 +305,10 @@ async function handle(
       return json({ id: rows[0].id });
     }
     if (route === "users" && req.method === "GET") {
+      if(req.nextUrl.searchParams.get("exact")==="1"){
+        const handle=nameKey(req.nextUrl.searchParams.get("q")??"");
+        return json((await sql`SELECT telejka_user(id,${user.id}::uuid) AS person FROM users WHERE name_key=${handle} LIMIT 1`).map(r=>r.person));
+      }
       const search = (req.nextUrl.searchParams.get("q") ?? "")
         .trim()
         .slice(0, 32);

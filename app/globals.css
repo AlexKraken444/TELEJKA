@@ -3442,3 +3442,14 @@ html:root:root body .music-app .music-screen .ms-play{width:70px;height:70px;bac
 .music-send{display:flex;align-items:center;justify-content:space-between;gap:14px}.music-modal textarea{width:100%;padding:12px;background:#202421;color:white;border:1px solid #ffffff30;border-radius:12px}.music-app~.modal-backdrop:has(.share-dialog),body>.modal-backdrop:has(.share-dialog){z-index:2147483640!important}.music-modal section{max-height:85dvh;overflow:auto}
 
 .carousel-slide .feed-you-link{display:inline-flex;align-items:center;gap:7px;min-height:40px;margin-top:4px;padding:0 4px;color:inherit;font-size:14px;font-weight:600;text-decoration:none}.carousel-slide .feed-you-link:hover,.carousel-slide .feed-you-link:focus-visible{text-decoration:underline;text-underline-offset:3px}
+
+body button.profile-mention {
+  all: unset !important;
+  display: inline !important;
+  cursor: pointer !important;
+  color: var(--accent) !important;
+  font-weight: 650 !important;
+  overflow-wrap: anywhere !important;
+}
+body button.profile-mention:is(:hover,:focus-visible) {text-decoration: underline !important}
+body button.profile-mention::before, body button.profile-mention::after {content:none !important}

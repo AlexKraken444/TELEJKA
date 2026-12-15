@@ -1,7 +1,7 @@
 "use client";
 import { VerificationRequest } from "./verification-request";
 import {CallProvider,CallButtons} from "./calls";
-import {RichText} from "./rich-text";
+import {MentionContext,RichText} from "./rich-text";
 import {AIChat} from "./ai-chat";
 import {RoundRecorder} from "./round-recorder";
 import type {MessageReply} from "./encrypted-message";
@@ -148,7 +148,20 @@ export function SocialApp({ initialUser }: { initialUser: User }) {
   }
   const [mentioned,focusPost]=useState<Post|null>(null);
   useEffect(()=>{const id=new URLSearchParams(location.search).get("mention");if(id&&/^[a-f0-9-]{36}$/i.test(id))void api<Post>("posts/"+id).then(focusPost).catch(e=>setError(errorText(e)))},[]);
+  const mentionLookup=useRef(0);
+  async function openMention(name:string){
+    const token=++mentionLookup.current;
+    const key=(s:string)=>s.normalize("NFKC").trim().toLocaleLowerCase("ru");
+    setError("");
+    try{
+      const person=key(name)===key(user.name)?user:(await api<User[]>("users?q="+encodeURIComponent(name)+"&exact=1")).find(p=>key(p.name)===key(name));
+      if(token!==mentionLookup.current)return;
+      if(!person)throw Error("Пользователь @"+name+" не найден.");
+      openProfile(person);
+    }catch(e){if(token===mentionLookup.current)setError(errorText(e))}
+  }
   function openProfile(person: User) {
+    mentionLookup.current++;
     if (person.id === user.id) {
       setTab("profile");
       return;
@@ -237,7 +250,7 @@ export function SocialApp({ initialUser }: { initialUser: User }) {
           </button>
         </div>
       </aside>
-      <main className={`main-content view-${tab} ${tab === "chats" ? "chat-main" : ""}`}>
+      <MentionContext.Provider value={openMention}><main className={`main-content view-${tab} ${tab === "chats" ? "chat-main" : ""}`}>
         <div className="mobile-brand">
           <Logo />
           <a className="you-mobile-launch" href="/maker">Sites</a><a className="you-mobile-launch" href="/music" target="_blank" rel="noopener">MUSIC</a><button className="you-mobile-launch" onClick={()=>window.open("/youtelejka","YouTelejka","popup,width=1280,height=860")}>YouTelejka</button><button className="icon-button mobile-right-toggle" aria-label="Хэштеги и люди" onClick={()=>setRightOpen(!rightOpen)}><Hash size={20}/></button><ThemeToggle />
@@ -315,7 +328,7 @@ export function SocialApp({ initialUser }: { initialUser: User }) {
           </>
         )}
         {tab === "rewards" && <Rewards onUpdated={setUser} />}{tab === "market" && <Marketplace user={user} onUpdated={setUser}/>}
-      </main>
+      </main></MentionContext.Provider>
       {(tab !== "chats" || rightOpen) && (
         <aside className={`rightbar ${rightOpen?"mobile-right-open":""}`}><button className="mobile-right-close" onClick={()=>setRightOpen(false)}>Закрыть ×</button>
           <PopularHashtags />
