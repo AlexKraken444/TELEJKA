@@ -58,6 +58,35 @@ export class FeedEvidence {
       oldest: data.oldest,
     });
   }
+  verifiedQuotes(
+    value: unknown,
+    minRef: number,
+    commentsOnly: boolean,
+    voice: boolean,
+  ) {
+    if (!Array.isArray(value) || !value.length || value.length > 4) return "";
+    const refs: number[] = [];
+    for (const entry of value) {
+      if (
+        !entry ||
+        !Number.isInteger(entry.ref) ||
+        entry.ref < minRef ||
+        typeof entry.quote !== "string" ||
+        !entry.quote.trim()
+      )
+        return "";
+      const source = this.sources[entry.ref - 1];
+      if (
+        !source ||
+        source.kind !== entry.kind ||
+        (commentsOnly && source.kind !== "comment") ||
+        !source.text.slice(0, 500).includes(entry.quote)
+      )
+        return "";
+      refs.push(entry.ref);
+    }
+    return this.excerpts(refs, commentsOnly, voice);
+  }
   excerpts(refs: unknown, commentsOnly: boolean, voice: boolean) {
     const selected = [...new Set(Array.isArray(refs) ? refs : [])].flatMap(
       (ref) => {
@@ -87,6 +116,9 @@ export const mentionsDiscussion = (s: string) =>
   );
 export const aboutFeed = (s: string) =>
   mentionsDiscussion(s) ||
+  /тележк[аеиуы]|telejka|@[\p{L}\p{N}_]|(?:кто|что|где|когда|почему|зачем|откуда|правда ли).{0,55}(?:писал|сказал|выложил|заявил|опубликовал|ответил|придумал|удалил|обещал)|подписчик/iu.test(
+    s,
+  ) ||
   /(?:^|[^\p{L}])(?:пост(?:ы|а|е|ов|ах|ом|ами|у)?|лент[аеуы]|публикаци\p{L}*|мем\p{L}*|профил\p{L}*|пользовател\p{L}*|feed|posts?)(?!\p{L})|feed\?mention=|#[\p{L}\p{N}]+/iu.test(
     s,
   );

@@ -57,7 +57,7 @@ test("an invented claim about comments never reaches the chat even when the veri
         {
           message: {
             content: check
-              ? '{"valid":true,"refs":[1]}'
+              ? '{"supported":true,"evidence":[{"ref":1,"kind":"comment","quote":"Звонков не будет"}]}'
               : "В комментариях часто повторяли «Звонков не будет».",
           },
         },
@@ -85,6 +85,24 @@ test("an invented claim about comments never reaches the chat even when the veri
     );
     const { text } = await res.json();
     assert.doesNotMatch(text, /часто повторяли/);
-    assert.match(text, /В посте|Не могу подтвердить/);
+    assert.match(text, /В посте|Не могу подтвердить|не нашёл подтверждения/);
   }
+});
+
+test("a missing search result cannot fall back to the overview or a fabricated quote", () => {
+  const e = new FeedEvidence();
+  e.add(JSON.stringify({ posts: [{ name: "Аня", body: "Вчера шёл дождь" }] }));
+  const first = e.sources.length + 1;
+  e.add(JSON.stringify({ posts: [] }));
+  const hit = { kind: "post", ref: 1, quote: "шёл дождь" };
+  assert.equal(e.verifiedQuotes([hit], first, false, false), "");
+  assert.equal(
+    e.verifiedQuotes([{ ...hit, quote: "шёл снег" }], 1, false, false),
+    "",
+  );
+  assert.equal(
+    e.verifiedQuotes([{ ...hit, kind: "comment" }], 1, true, false),
+    "",
+  );
+  assert.match(e.verifiedQuotes([hit], 1, false, false), /Вчера шёл дождь/);
 });

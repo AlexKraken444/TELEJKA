@@ -109,7 +109,7 @@ test("AI photo and voice requests require a session and use separate formats", a
   };
   for (const voice of [false, true]) {
     const response = await send(JSON.stringify({ ...latest, voice }));
-    assert.equal((await response.json()).text, "Description");
+    assert.match((await response.json()).text, /feed marker/);
     assert.deepEqual(payload.messages.at(-1), latest.messages[0]);
     assert.match(payload.messages[0].content, /личном чате/);
     if (voice) assert.match(payload.messages[0].content, /вслух/);
