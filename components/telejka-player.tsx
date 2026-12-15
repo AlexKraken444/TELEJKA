@@ -202,7 +202,7 @@ export function TelejkaPlayer({
           props.onError?.(e);
         }}
       />
-      {captionsOn && (
+      {captionsOn && captions.some(c => position >= c.start && position < c.end && c.text.trim()) && (
         <div className="telejka-captions" aria-live="off">
           {captions
             .filter((c) => position >= c.start && position < c.end)

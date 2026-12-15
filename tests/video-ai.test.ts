@@ -15,3 +15,14 @@ test('video processing saves timed captions and transcript-based summary; reject
  await POST(request('summary'));assert.equal(providerCalls,2);
  }finally{global.fetch=original;if(old===undefined)delete process.env.GROQ_API_KEY;else process.env.GROQ_API_KEY=old}
 });
+
+import { cleanAutomaticCaptions } from "../lib/video-details";
+test("silent videos hide false credits without removing speech or manual tracks",()=>{
+ const credit={start:0,end:1,text:"Субтитры создавал DimaTorzok"};
+ const input={category:"Другое" as const,language:"ru",segments:[credit],summary:"Ложный пересказ",subtitleTracks:[{language:"ru",label:"Русский",segments:[credit]}]};
+ const clean=cleanAutomaticCaptions(input);
+ assert.deepEqual(clean.segments,[]);
+ assert.equal(clean.summary,"");
+ assert.deepEqual(clean.subtitleTracks,input.subtitleTracks);
+ assert.equal(cleanAutomaticCaptions({...input,segments:[{...credit,text:"Привет! "+credit.text}]}).segments[0].text,"Привет!");
+});

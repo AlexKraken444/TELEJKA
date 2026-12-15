@@ -57,6 +57,11 @@ export const videoDetailsSchema = z.object({
 });
 export type VideoDetails = z.infer<typeof videoDetailsSchema>;
 export type Caption = VideoDetails["segments"][number];
+// Ignore spurious transcription credits only on the automatic track.
+export function cleanAutomaticCaptions(details: VideoDetails): VideoDetails {
+  const segments = normalizeSegments(details.segments);
+  return {...details, segments, summary: segments.length && !/dima[\s_-]*torzok/i.test(details.summary) ? details.summary : ""};
+}
 export function normalizeSegments(input: unknown): Caption[] {
   if (!Array.isArray(input)) return [];
   return input
@@ -76,7 +81,8 @@ export function normalizeSegments(input: unknown): Caption[] {
         { start: s.start, end: s.end, text: s.text.trim().slice(0, 500) },
       ];
     })
-    .filter((s) => s.text)
+    .map(s => ({...s, text:s.text.replace(/(?:субтитры\s+(?:создавал|создал|сделал|подготовил)\s*[:—-]?\s*dima[\s_-]*torzok[.!…\s]*)+$/iu,"").trim()}))
+    .filter(s => s.text && !/^(?:субтитры\s+(?:создавал|создал|сделал|подготовил)|dima[\s_-]*torzok)[.!…:\s]*$/iu.test(s.text))
     .sort((a, b) => a.start - b.start)
     .slice(0, 1500);
 }

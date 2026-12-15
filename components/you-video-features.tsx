@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { VIDEO_CATEGORIES, type VideoDetails } from "@/lib/video-details";
+import { cleanAutomaticCaptions, VIDEO_CATEGORIES, type VideoDetails } from "@/lib/video-details";
 import { parseSubtitles } from "@/lib/subtitles";
 import { TelejkaPlayer } from "./telejka-player";
 import { RichText } from "./rich-text";
@@ -73,7 +73,7 @@ export function YouPlayer({
       )
         .then((info) => {
           if (alive) {
-            setDetails(info.videoData);
+            setDetails(info.videoData ? cleanAutomaticCaptions(info.videoData) : null);
             setOwned(info.owned);
           }
         })
@@ -162,7 +162,7 @@ export function YouPlayer({
               <RichText text={details.summary} />
             </p>
           ) : (
-            <p>Пересказ ещё не создан.</p>
+            null
           )}
           {owned && file && !details?.summary && (
             <button

@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {z} from 'zod';
-import {normalizeSegments,videoDetailsSchema,type VideoDetails} from '@/lib/video-details';
+import {cleanAutomaticCaptions,normalizeSegments,videoDetailsSchema,type VideoDetails} from '@/lib/video-details';
 export const runtime='nodejs';export const maxDuration=300;
 const pending=new Set<string>();const attempts=new Map<string,number[]>();
 const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -13,6 +13,7 @@ export async function POST(req:NextRequest){let lock='';try{
  const info=await backend('uploads/'+id);if(!info.owned)return json({error:'Обработка доступна автору видео.'},403);
  if(!['video/mp4','video/webm','video/ogg','video/quicktime'].includes(info.mime)||info.size>25000000||info.chunks>100)return json({error:'Для автосубтитров нужно видео до 25 МБ.'},400);
  let details:VideoDetails=info.videoData?videoDetailsSchema.parse(info.videoData):{category:parsed.data.category||'Другое',segments:[],summary:'',language:''};
+ details=cleanAutomaticCaptions(details);
  if(action==='summary'&&details.summary)return json(details);
  if(action==='transcribe'&&details.segments.length)return json(details);
  if(pending.has(id))return json({error:'Это видео уже обрабатывается. Повторите чуть позже.'},409);
