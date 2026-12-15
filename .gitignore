@@ -8,6 +8,6 @@ test-results/
 .local-db/
 .backend-1234news/
 
-/public/air/bundle.js
+
 
 *.apk.idsig

@@ -3,7 +3,7 @@ import { db } from "./db";
 import { FeatureError } from "./api-error";
 import { canSendChat } from "./community-api";
 import {
-  callCreateSchema,
+  callEnvelopeSchema, callCreateSchema,
   callUpdateSchema,
   callIceServers,
 } from "./call-validation";
@@ -27,6 +27,21 @@ export async function callApi(
 ) {
   if (path[0] !== "calls") return;
   const sql = db();
+  if(path.length===3 && path[2]==="media" && req.method==="POST"){
+    const id=z.uuid().parse(path[1]);
+    const d=z.object({deviceId:z.uuid(),seq:z.int().positive(),after:z.int().nonnegative(),packet:callEnvelopeSchema}).strict().parse(input);
+    const packets=await sql.begin(async tx=>{
+      const [c]=await tx`SELECT caller_id,caller_device,callee_id,callee_device FROM voice_calls WHERE id=${id} AND state IN ('connecting','active') AND caller_seen>now()-interval '45 seconds' AND callee_seen>now()-interval '45 seconds' FOR SHARE`;
+      if(!c)throw new FeatureError(409,"Звонок неактивен.");
+      const caller=c.caller_id===userId;
+      const other=caller?c.callee_device:c.caller_device;
+      if((!caller && c.callee_id!==userId) || d.deviceId!==(caller?c.caller_device:c.callee_device) || !d.packet.keys[other] || Object.keys(d.packet.keys).length!==1)throw new FeatureError(403,"Неверное устройство.");
+      await tx`DELETE FROM call_buffer WHERE sent_at<now()-interval '6 seconds' OR (call_id=${id} AND sender<>${d.deviceId} AND seq<=${d.after})`;
+      await tx`INSERT INTO call_buffer(call_id,sender,seq,packet) VALUES(${id},${d.deviceId},${d.seq},${tx.json(d.packet)}) ON CONFLICT DO NOTHING`;
+      return tx`SELECT seq,packet FROM call_buffer WHERE call_id=${id} AND sender=${other} AND seq>${d.after} ORDER BY seq LIMIT 4`;
+    });
+    return json(packets);
+  }
   await expire(userId);
   if (path[1] === "config" && req.method === "GET")
     return json(callIceServers());
@@ -81,7 +96,7 @@ export async function callApi(
   }
   const callId = z.uuid().parse(path[1]);
   const [call] =
-    await sql`SELECT * FROM voice_calls WHERE id=${callId} AND (caller_id=${userId} OR callee_id=${userId})`;
+    await sql`SELECT *,EXISTS(SELECT 1 FROM call_buffer b WHERE b.call_id=voice_calls.id AND b.sent_at>now()-interval '6 seconds') AS backup FROM voice_calls WHERE id=${callId} AND (caller_id=${userId} OR callee_id=${userId})`;
   if (!call) throw new FeatureError(404, "Звонок не найден.");
   if (req.method === "GET") return json(call);
   if (req.method === "POST") {
@@ -123,6 +138,7 @@ export async function callApi(
           : d.action === "fail"
             ? "failed"
             : "ended";
+      await sql`DELETE FROM call_buffer WHERE call_id=${callId}`;
       await sql`UPDATE voice_calls SET state=${state},ended_at=now(),offer=NULL,answer=NULL WHERE id=${callId} AND state IN ('ringing','connecting','active')`;
     }
     return json({ ok: true });

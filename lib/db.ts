@@ -56,6 +56,10 @@ export function ensureDatabase() {
         await tx`CREATE TABLE IF NOT EXISTS you_channel_subscriptions(user_id uuid REFERENCES users(id) ON DELETE CASCADE,channel_id uuid REFERENCES users(id) ON DELETE CASCADE,PRIMARY KEY(user_id,channel_id))`;
         const [callsDone]=await tx`SELECT 1 FROM telejka_migrations WHERE name='voice-calls-v1'`;
         if(!callsDone){await tx.unsafe(await readFile(join(process.cwd(),'db','calls.sql'),'utf8'));await tx`INSERT INTO telejka_migrations(name) VALUES ('voice-calls-v1')`;}
+        if((await tx`INSERT INTO telejka_migrations(name) VALUES('call-buffer-1') ON CONFLICT DO NOTHING RETURNING name`).length){
+          await tx`CREATE UNLOGGED TABLE call_buffer(call_id uuid REFERENCES voice_calls(id) ON DELETE CASCADE, sender uuid NOT NULL, seq integer NOT NULL, packet jsonb NOT NULL, sent_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(call_id,sender,seq))`;
+          await tx`CREATE INDEX call_buffer_time ON call_buffer(sent_at)`;
+        }
         await tx`ALTER TABLE voice_calls ADD COLUMN IF NOT EXISTS video boolean NOT NULL DEFAULT false`;
         const [pushDone]=await tx`SELECT 1 FROM telejka_migrations WHERE name='web-push-v1'`;
         if(!pushDone){await tx.unsafe(await readFile(join(process.cwd(),'db','push.sql'),'utf8'));await tx`INSERT INTO telejka_migrations(name) VALUES ('web-push-v1')`;}

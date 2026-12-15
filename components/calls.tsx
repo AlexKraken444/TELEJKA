@@ -22,7 +22,9 @@ import {
 } from "@/lib/crypto-chat";
 import type { Chat, User } from "@/lib/types";
 import { candidatesFromSdp } from "@/lib/call-candidates";
+import { backupCall } from "@/lib/call-backup";
 type Call = {
+  backup?: boolean;
   video?: boolean;
   id: string;
   conversation_id: string;
@@ -48,6 +50,9 @@ type Active = {
   devices: PublicDevice[];
   outgoing: boolean;
   answerApplied: boolean;
+  stopBackup?: () => void;
+  lastAudio?: number;
+  packets?: number;
   sentSdp?: string;
   receivedSignal?: string;
   receivedCandidates?: Set<string>;
@@ -96,7 +101,67 @@ export function CallProvider({
       ring.current = null;
     }
   };
+  const context = useRef<AudioContext | null>(null),
+    screen = useRef<HTMLCanvasElement>(null);
+  const [backup, setBackup] = useState(false);
+  function unlock() {
+    try {
+      context.current ??= new AudioContext();
+      void context.current.resume().catch(() => setAudioBlocked(true));
+    } catch {}
+  }
+  function fallback(a: Active) {
+    if (
+      a.stopBackup ||
+      !a.stream ||
+      !a.call.callee_device ||
+      active.current !== a
+    )
+      return;
+    const target = a.outgoing ? a.call.callee_device : a.call.caller_device;
+    const peer = a.devices.find(
+      (d) => d.id === target && d.user_id === a.peer.id,
+    );
+    if (!peer || !context.current) {
+      setError("Не удалось открыть резервный канал. Перезвони.");
+      return;
+    }
+    a.stopBackup = backupCall(
+      context.current,
+      a.stream,
+      a.call.id,
+      user.id,
+      a.deviceId,
+      peer,
+      (data) => api("calls/" + a.call.id + "/media", "POST", data),
+      screen.current,
+      (msg) => {
+        if (active.current !== a) return;
+        setAudioInfo(msg);
+        if (msg.startsWith("Звук")) {
+          setConnectedAt((t) => t ?? Date.now());
+          setStatus("На связи");
+        } else if (msg.startsWith("Нажми")) setAudioBlocked(true);
+      },
+    );
+    if (remote.current) remote.current.muted = true;
+    if (a.pc) {
+      a.pc.onconnectionstatechange = null;
+      a.pc.close();
+      a.pc = null;
+    }
+    stopRing();
+    setBackup(true);
+    setStatus("Резервная связь…");
+    setAudioInfo("Ожидаем звук собеседника…");
+    setSecurity("");
+  }
   function cleanup() {
+    active.current?.stopBackup?.();
+    setBackup(false);
+    setAudioBlocked(false);
+    void context.current?.close();
+    context.current = null;
     stopRing();
     if (disconnected.current) clearTimeout(disconnected.current);
     const a = active.current;
@@ -189,7 +254,7 @@ export function CallProvider({
       if (!received.getTracks().some((t) => t.id === e.track.id))
         received.addTrack(e.track);
       const play = () => {
-        if (!remote.current) return;
+        if (!remote.current || active.current?.stopBackup) return;
         remote.current.srcObject = received;
         if (remoteVideo.current) {
           remoteVideo.current.srcObject = received;
@@ -206,7 +271,7 @@ export function CallProvider({
       play();
     };
     pc.onconnectionstatechange = () => {
-      if (active.current?.pc !== pc) return;
+      if (active.current?.pc !== pc || active.current.stopBackup) return;
       const state = pc.connectionState;
       if (state === "connected") {
         if (disconnected.current) clearTimeout(disconnected.current);
@@ -214,20 +279,9 @@ export function CallProvider({
         setConnectedAt((previous) => previous ?? Date.now());
         setStatus("На связи");
         void safetyCode(pc);
-      } else if (state === "failed") {
-        setError(
-          "Соединение не установлено. Попробуй другую сеть. Для сложных мобильных сетей требуется TURN-сервер.",
-        );
-        void finish("fail");
-      } else if (state === "disconnected") {
+      } else if (state === "failed" || state === "disconnected") {
         setStatus("Восстанавливаем связь…");
-        if (disconnected.current) clearTimeout(disconnected.current);
-        disconnected.current = setTimeout(() => {
-          if (pc.connectionState === "disconnected") {
-            setError("Связь прервалась.");
-            void finish("fail");
-          }
-        }, 20000);
+        if (state === "failed") fallback(active.current);
       }
     };
     return pc;
@@ -259,6 +313,7 @@ export function CallProvider({
       setError("Голосовые звонки пока доступны в личных чатах.");
       return;
     }
+    unlock();
     starting.current = true;
     setLoading(true);
     setError("");
@@ -326,6 +381,7 @@ export function CallProvider({
   async function accept() {
     const a = active.current;
     if (!a || a.outgoing || starting.current) return;
+    unlock();
     starting.current = true;
     setLoading(true);
     stopRing();
@@ -335,7 +391,7 @@ export function CallProvider({
       if (remote.current) {
         remote.current.play().catch(() => {});
       }
-      stream = await microphone();
+      stream = await microphone(!!a.call.video);
       const identity = await registerDevice(user.id);
       const details = await api<Call>(`calls/${a.call.id}`);
       if (details.state !== "ringing")
@@ -347,7 +403,7 @@ export function CallProvider({
       );
       if (signal.callId !== a.call.id || signal.description.type !== "offer")
         throw Error("Не удалось проверить защищённый звонок.");
-      stream = await microphone(!!details.video);
+
       const devices = await api<PublicDevice[]>(
         `chats/${a.call.conversation_id}/keys`,
       );
@@ -429,6 +485,25 @@ export function CallProvider({
           }
           a.call = latest;
           setCurrent(latest);
+          if (latest.callee_device && a.stream) {
+            a.lastAudio ??= Date.now();
+            if (
+              latest.backup ||
+              Date.now() - a.lastAudio > 7500 ||
+              a.pc?.connectionState === "failed"
+            )
+              fallback(a);
+          }
+          if (a.stopBackup) {
+            if (Date.now() - lastBeat.current > 10000) {
+              await api("calls/" + latest.id, "POST", {
+                action: "heartbeat",
+                deviceId: a.deviceId,
+              });
+              lastBeat.current = Date.now();
+            }
+            return;
+          }
           // Gathering can finish after the initial offer/answer was sent.
           // Forward the full updated SDP encrypted, applying only new candidates.
           if (
@@ -558,6 +633,9 @@ export function CallProvider({
       window.removeEventListener("telejka-call-ice", poll);
       document.removeEventListener("visibilitychange", visible);
       stopRing();
+      active.current?.stopBackup?.();
+      void context.current?.close();
+      context.current = null;
       active.current?.pc?.close();
       active.current?.stream?.getTracks().forEach((t) => t.stop());
     };
@@ -586,6 +664,12 @@ export function CallProvider({
           if (s.type === "inbound-rtp" && s.kind === "audio")
             packets += s.packetsReceived || 0;
         });
+        const a = active.current;
+        if (!alive || !a || a.pc !== pc || a.stopBackup) return;
+        if (packets > (a.packets ?? 0)) {
+          a.lastAudio = Date.now();
+          a.packets = packets;
+        }
         if (alive)
           setAudioInfo(
             packets > 0
@@ -609,6 +693,15 @@ export function CallProvider({
   return (
     <CallsContext.Provider value={{ start, busy: !!current || loading }}>
       {children}
+      <canvas
+        ref={screen}
+        hidden={!backup || !current?.video || minimized}
+        className={
+          backup && current?.video && !minimized
+            ? "call-remote-video"
+            : "call-audio-only"
+        }
+      />
       <audio ref={remote} autoPlay playsInline />
       <video
         muted
@@ -616,7 +709,9 @@ export function CallProvider({
         autoPlay
         playsInline
         className={
-          current?.video && !minimized ? "call-remote-video" : "call-audio-only"
+          !backup && current?.video && !minimized
+            ? "call-remote-video"
+            : "call-audio-only"
         }
       />
       {current?.video && !minimized && active.current?.stream && (
@@ -679,11 +774,23 @@ export function CallProvider({
             </div>
             {!relay && (
               <p className="call-network-note">
-                Для входящего вызова TELEJKA должна быть открыта. В некоторых
-                сетях прямое соединение недоступно.
+                {backup
+                  ? "Резервный канал · звук с задержкой, видео обновляется кадрами"
+                  : "Для входящего звонка держи TELEJKA открытой."}
               </p>
             )}
-            {security && (
+            {!backup && active.current?.call.callee_device && (
+              <button
+                className="secondary"
+                onClick={() => {
+                  unlock();
+                  if (active.current) fallback(active.current);
+                }}
+              >
+                Нет звука? Резервная связь
+              </button>
+            )}
+            {!backup && security && (
               <details className="call-security">
                 <summary>Проверить защиту звонка</summary>
                 <p>
@@ -701,6 +808,8 @@ export function CallProvider({
               <button
                 className="secondary"
                 onClick={() => {
+                  unlock();
+                  if (backup) return;
                   if (remote.current?.srcObject) {
                     remote.current.muted = false;
                     remote.current.volume = 1;
@@ -709,7 +818,6 @@ export function CallProvider({
                       .then(() => setAudioBlocked(false))
                       .catch(() => setAudioBlocked(true));
                   }
-                  ring.current?.play().catch(() => setAudioBlocked(true));
                 }}
               >
                 <Volume2 size={18} />

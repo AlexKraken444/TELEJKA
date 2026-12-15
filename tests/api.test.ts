@@ -446,6 +446,13 @@ test(
     assert.equal(callDetails.body.offer.ciphertext,callOffer.ciphertext);
     const callAnswer=await encryptMessage(callId,{callId,description:{type:'answer',sdp:'encrypted test answer'}},devices.slice(0,2));
     assert.equal((await request('calls/'+callId,'POST',{action:'accept',deviceId:identities[1].id,answer:callAnswer},bob.cookie)).status,200);
+    const mediaPath='calls/'+callId+'/media';
+    const frame=async(i:number)=>({deviceId:identities[i].id,seq:1,after:0,packet:await encryptMessage(callId,{sound:'test'},[devices[1-i]])});
+    assert.equal((await request(mediaPath,'POST',await frame(0),outsider.cookie)).status,403);
+    const packet=await frame(0);
+    assert.equal((await request(mediaPath,'POST',packet,alice.cookie)).status,200);
+    const receivedAudio=await request(mediaPath,'POST',await frame(1),bob.cookie);
+    assert.deepEqual(receivedAudio.body[0].packet,packet.packet);
     assert.equal((await request('calls/'+callId,'POST',{action:'end',deviceId:identities[0].id},alice.cookie)).status,200);
     const endedCall=await request('calls/'+callId,'GET',undefined,bob.cookie);
     assert.equal(endedCall.body.state,'ended');assert.equal(endedCall.body.offer,null);assert.equal(endedCall.body.answer,null);
