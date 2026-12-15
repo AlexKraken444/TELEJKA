@@ -45,7 +45,9 @@ test("AI photo and voice requests require a session and use separate formats", a
       audio = init.body as FormData;
       return Response.json({ text: "Hello" });
     }
-    payload = JSON.parse(String(init.body));
+    const sent=JSON.parse(String(init.body));
+    if(sent.response_format?.type==="json_object")return Response.json({choices:[{message:{content:JSON.stringify({valid:true,refs:[1]})}}]});
+    payload = sent;
     if (search && payload.tools)
       return Response.json({
         choices: [
