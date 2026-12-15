@@ -108,7 +108,7 @@ test(
     );
     for (const name of ["Алиса", "Борис", "Вера", "Глеб"]) {
       const res = await request("auth/register", "POST", {
-        name,
+        name,handle:name==="Борис"?"@КлонСиницыГигачад":name,
         password: "test-password-123",
         bio: "Тестовый профиль",
       });
@@ -119,7 +119,11 @@ test(
       accounts.push({ id: res.body.id, cookie: res.cookie.split(";")[0] });
     }
     const [alice, bob, vera, outsider] = accounts;
-    const mentionPost=await request('posts','POST',{body:'@Борис @Борис привет'},alice.cookie);
+    assert.equal((await request('auth/register','POST',{name:'Занятый ник',handle:'клонсиницыгигачад',password:'test-password-123'})).status,409);
+    assert.equal((await request('users?exact=1&q='+encodeURIComponent("дообновления"),'GET',undefined,alice.cookie)).body[0].name,"До обновления");
+    const matchByMention=await request('users?exact=1&q='+encodeURIComponent("клонсиницыгигачад"),'GET',undefined,alice.cookie);
+    assert.equal(matchByMention.body[0].id,bob.id);
+    const mentionPost=await request('posts','POST',{body:'@клонсиницыгигачад @КлонСиницыГигачад привет'},alice.cookie);
     assert.equal(mentionPost.status,201);
     await db.query("UPDATE posts SET created_at='2024-01-03T22:00:00Z' WHERE id=$1",[mentionPost.body.id])
     const archive=async(params:object)=>(await request("ai-feed","POST",params,bob.cookie)).body.posts
@@ -130,14 +134,14 @@ test(
     await db.query("UPDATE posts SET created_at=now() WHERE id=$1",[mentionPost.body.id])
     assert.equal((await request('notifications','POST',{},bob.cookie)).body.filter((n:any)=>n.post_id===mentionPost.body.id).length,1);
     assert.equal((await request('notifications','POST',{},bob.cookie)).body.length,0);
-    const commentMention=await request('posts/'+mentionPost.body.id+'/comments','POST',{body:'Привет @[Борис]'},alice.cookie);
+    const commentMention=await request('posts/'+mentionPost.body.id+'/comments','POST',{body:'Привет @клонсиницыгигачад'},alice.cookie);
     assert.ok(commentMention.status<300);
     const replies=async(cookie:string,params:object)=>(await request("ai-feed","POST",{comments:true,...params},cookie)).body.replies
     const thread=await replies(bob.cookie,{postId:mentionPost.body.id})
     assert.equal(thread[0].name,"Алиса")
-    assert.equal(thread[0].body,"Привет @[Борис]")
+    assert.equal(thread[0].body,"Привет @клонсиницыгигачад")
     assert.equal((await archive({overview:true}))[0].recent_replies[0].excerpt,thread[0].body)
-    assert.equal((await replies(bob.cookie,{author:"Алиса",topic:"Борис"}))[0].post_id,mentionPost.body.id)
+    assert.equal((await replies(bob.cookie,{author:"Алиса",topic:"клонсиницыгигачад"}))[0].post_id,mentionPost.body.id)
     assert.deepEqual(await replies(bob.cookie,{postId:mentionPost.body.id,offset:20}),[])
 
     assert.ok((await request('notifications','POST',{},bob.cookie)).body.some((n:any)=>n.comment_id&&n.post_id===mentionPost.body.id));
@@ -199,7 +203,7 @@ test(
 
     for (const name of [" АЛИСА ", "Алиса"]) {
       const duplicate = await request("auth/register", "POST", {
-        name,
+        name,handle:"unique_name",
         password: "other-password-123",
       });
       assert.equal(duplicate.status, 409);
@@ -208,7 +212,7 @@ test(
     assert.equal(
       (
         await request("auth/register", "POST", {
-          name: "алиса",
+          name: "алиса",handle:"unique_name",
           password: "test-password-123",
         })
       ).status,
@@ -938,7 +942,7 @@ test(
     );
     const ownerId = "5158ea3a-fcb5-44cb-8f29-362b94aa1744";
     await db.query(
-      "INSERT INTO users(id,name,name_key,color) VALUES($1,'Владелец','владелец','#ffffff')",
+      "INSERT INTO users(id,handle,name,name_key,color) VALUES($1,'владелец','Владелец','владелец','#ffffff')",
       [ownerId],
     );
     await db.query(

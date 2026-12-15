@@ -16,6 +16,7 @@ import { ThemeToggle } from "./preferences";
 export function AuthScreen() {
   const [login, setLogin] = useState(false),
     [name, setName] = useState(""),
+    [handle,setHandle]=useState(""),
     [password, setPassword] = useState(""),
     [bio, setBio] = useState(""),
     [avatar, setAvatar] = useState<string | null>(null),
@@ -28,7 +29,7 @@ export function AuthScreen() {
     setError("");
     try {
       await api(`auth/${login ? "login" : "register"}`, "POST", {
-        name,
+        name, handle,
         password,
         bio,
         avatar,
@@ -112,6 +113,7 @@ export function AuthScreen() {
                 onChange={(e) => setName(e.target.value)}
               />
             </label>
+            {!login&&<label className="field-label">Ник для упоминаний<input required aria-label="Ник для упоминаний" placeholder="@ник без пробелов" autoCapitalize="none" autoComplete="off" spellCheck={false} minLength={2} maxLength={33} value={handle} onChange={e=>setHandle(e.target.value)}/></label>}
             <label className="field-label">
               Пароль
               <div className="password-wrap">

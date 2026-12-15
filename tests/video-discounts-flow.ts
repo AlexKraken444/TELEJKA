@@ -5,7 +5,7 @@ export async function videoDiscountsFlow({ db, request, alice, bob }: any) {
   async function account(name: string) {
     const id = crypto.randomUUID();
     await db.query(
-      "INSERT INTO users(id,name,name_key,color) VALUES($1,$2,$2,$3)",
+      "INSERT INTO users(id,handle,name,name_key,color) VALUES($1,$2,$2,$2,$3)",
       [id, name, "#aabbcc"],
     );
     await db.query(

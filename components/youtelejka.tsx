@@ -740,6 +740,7 @@ function VideoCard({ post, onClick }: { post: Post; onClick: () => void }) {
 function YouAuth({ onLogin }: { onLogin: () => Promise<void> }) {
   const [register, setRegister] = useState(false),
     [name, setName] = useState(""),
+    [handle,setHandle]=useState(""),
     [password, setPassword] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -748,7 +749,7 @@ function YouAuth({ onLogin }: { onLogin: () => Promise<void> }) {
     setBusy(true);
     try {
       await api("auth/" + (register ? "register" : "login"), "POST", {
-        name,
+        name, handle,
         password,
         bio: "",
       });
@@ -794,6 +795,7 @@ function YouAuth({ onLogin }: { onLogin: () => Promise<void> }) {
             onChange={(e) => setName(e.target.value)}
             autoComplete="username"
           />
+          {register&&<input required aria-label="Ник для упоминаний" placeholder="@ник без пробелов" autoCapitalize="none" autoComplete="off" spellCheck={false} minLength={2} maxLength={33} value={handle} onChange={e=>setHandle(e.target.value)}/>}
           <input
             required
             type="password"

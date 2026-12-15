@@ -28,6 +28,7 @@ export const profileSchema = z.object({
   avatar: avatarSchema,
 });
 export const registerSchema = profileSchema.extend({
+  handle:z.string().transform(s=>s.trim().replace(/^@/,"").normalize("NFKC").toLocaleLowerCase("ru")).pipe(z.string().regex(/^[\p{L}\p{N}_-]{2,32}$/u,"Ник должен содержать от 2 до 32 букв, цифр, дефисов или подчёркиваний без пробелов.")),
   password: passwordSchema,
 });
 export const idSchema = z.uuid();

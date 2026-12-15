@@ -6,6 +6,6 @@ import { MentionContext } from '../components/rich-text';
 test('mentions open profiles without hijacking email or explicit links',()=>{
  const html=renderToStaticMarkup(<MentionContext.Provider value={()=>{}}><RichText text="**@alex** и @[Александр Пугин 2] test@example.org [@site](https://example.com)" /></MentionContext.Provider>);
  assert.equal(html.match(/<button/g)?.length,2);
- assert.ok(html.includes('Открыть профиль Александр Пугин 2'));
+ assert.ok(html.includes('Открыть профиль александрпугин2'));
  assert.ok(html.includes('test@example.org'));
 });

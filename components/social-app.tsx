@@ -151,10 +151,10 @@ export function SocialApp({ initialUser }: { initialUser: User }) {
   const mentionLookup=useRef(0);
   async function openMention(name:string){
     const token=++mentionLookup.current;
-    const key=(s:string)=>s.normalize("NFKC").trim().toLocaleLowerCase("ru");
+    const key=(s:string)=>s.normalize("NFKC").replaceAll(" ","").toLocaleLowerCase("ru");
     setError("");
     try{
-      const person=key(name)===key(user.name)?user:(await api<User[]>("users?q="+encodeURIComponent(name)+"&exact=1")).find(p=>key(p.name)===key(name));
+      const person=(await api<User[]>("users?q="+encodeURIComponent(name)+"&exact=1")).find(p=>key(p.handle??p.name)===key(name));
       if(token!==mentionLookup.current)return;
       if(!person)throw Error("Пользователь @"+name+" не найден.");
       openProfile(person);
@@ -545,7 +545,7 @@ function Feed({
           <Avatar user={user} />
           <div className="composer-inner">
             <textarea
-              title="Упомянуть человека: @Имя или @[Имя Фамилия]" id="post-body"
+              title="Упомянуть человека: @имяфамилия без пробелов" id="post-body"
               placeholder={`Что у тебя нового, ${user.name}?`}
               value={body}
               onChange={(e) => setBody(e.target.value)}
@@ -861,7 +861,7 @@ function PublicProfile({
         <h2>
           <UserName user={profile} />
         </h2>
-        <OnlineStatus id={profile.id}/><FollowControl target={profile.id} userId={user.id}/>{profile.bio && <p className="profile-bio">{profile.bio}</p>}
+        {profile.handle&&<p>@{profile.handle}</p>}<OnlineStatus id={profile.id}/><FollowControl target={profile.id} userId={user.id}/>{profile.bio && <p className="profile-bio">{profile.bio}</p>}
         {profile.can_view !== false && <ProfileMusic userId={profile.id} />}
         <p className="muted">
           {profile.post_count !== undefined
@@ -949,6 +949,7 @@ function Profile({
       />
       <div className="profile-cover" />
       <form className="profile-form" onSubmit={save}>
+        {user.handle&&<strong>@{user.handle}</strong>}
         <div className="settings-section-title"><span>01</span><div><h2>Данные профиля</h2><p>Как тебя видят другие пользователи</p></div></div>
         <div className="profile-avatar">
           <label className="upload-avatar">

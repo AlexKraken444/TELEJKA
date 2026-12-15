@@ -608,6 +608,7 @@ function Follow({ id }: { id: string }) {
 function MusicAuth({ onLogin }: { onLogin: () => Promise<void> }) {
   const [register, setRegister] = useState(false),
     [name, setName] = useState(""),
+    [handle,setHandle]=useState(""),
     [password, setPassword] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -619,7 +620,7 @@ function MusicAuth({ onLogin }: { onLogin: () => Promise<void> }) {
           ? "auth/use-telejka"
           : "auth/" + (register ? "register" : "login"),
         "POST",
-        shared ? undefined : { name, password, bio: "" },
+        shared ? undefined : { name, handle, password, bio: "" },
       );
       await onLogin();
     } catch (e) {
@@ -656,6 +657,7 @@ function MusicAuth({ onLogin }: { onLogin: () => Promise<void> }) {
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
+          {register&&<input required aria-label="Ник для упоминаний" placeholder="@ник без пробелов" autoCapitalize="none" autoComplete="off" spellCheck={false} minLength={2} maxLength={33} value={handle} onChange={e=>setHandle(e.target.value)}/>}
           <input
             required
             minLength={8}

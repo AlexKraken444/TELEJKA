@@ -11,10 +11,10 @@ type OpenMention = (name: string) => void;
 export const MentionContext = createContext<OpenMention | undefined>(undefined);
 function mentions(s: string, open?: OpenMention) {
   return s
-    .split(/((?<![\p{L}\p{N}_@])@(?:\[[^\]\n]{1,60}\]|[\p{L}\p{N}_-]{1,60}))/gu)
+    .split(/((?<![\p{L}\p{N}_@])@(?:\[[^\]\n]{1,60}\]|(?:[\p{L}\p{N}_-]|\.(?=[\p{L}\p{N}_-])){1,60}))/gu)
     .map((part, i) => {
       if (!(i % 2)) return part;
-      const name = part.startsWith("@[") ? part.slice(2, -1) : part.slice(1);
+      const name = (part.startsWith("@[") ? part.slice(2, -1) : part.slice(1)).normalize("NFKC").replaceAll(" ","").toLocaleLowerCase("ru");
       return open ? (
         <button
           className="profile-mention"
@@ -30,7 +30,7 @@ function mentions(s: string, open?: OpenMention) {
         </button>
       ) : (
         <strong key={i} style={{ color: "var(--accent)", fontWeight: 650 }}>
-          {part}
+          @{name}
         </strong>
       );
     });
