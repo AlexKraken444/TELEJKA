@@ -1,5 +1,5 @@
 "use client";
-import { LegalLinks } from "./legal-links";
+import { LegalLinks, RegistrationAgreement } from "./legal-links";
 import { YouChannel, YouSubscriptions } from "./you-channel";
 import { YouPlayer, VideoUpload } from "./you-video-features";
 import { VIDEO_CATEGORIES } from "@/lib/video-details";
@@ -742,6 +742,7 @@ function YouAuth({ onLogin }: { onLogin: () => Promise<void> }) {
   const [register, setRegister] = useState(false),
     [name, setName] = useState(""),
     [handle,setHandle]=useState(""),
+    [acceptedTerms,setAcceptedTerms]=useState(false),
     [password, setPassword] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -750,7 +751,7 @@ function YouAuth({ onLogin }: { onLogin: () => Promise<void> }) {
     setBusy(true);
     try {
       await api("auth/" + (register ? "register" : "login"), "POST", {
-        name, handle,
+        name, handle, ...(register ? {acceptedTerms,legalVersion:"1.1"} : {}),
         password,
         bio: "",
       });
@@ -806,12 +807,12 @@ function YouAuth({ onLogin }: { onLogin: () => Promise<void> }) {
             onChange={(e) => setPassword(e.target.value)}
             autoComplete={register ? "new-password" : "current-password"}
           />
-          <LegalLinks/>
-          <button disabled={busy}>
+          {register ? <RegistrationAgreement checked={acceptedTerms} onChange={setAcceptedTerms}/> : <LegalLinks/>}
+          <button disabled={busy || (register && !acceptedTerms)}>
             {register ? "Создать аккаунт" : "Войти"}
           </button>
         </form>
-        <button onClick={() => setRegister(!register)}>
+        <button onClick={() => {setAcceptedTerms(false);setRegister(!register)}}>
           {register ? "У меня есть аккаунт" : "Создать отдельный аккаунт"}
         </button>
         <p>

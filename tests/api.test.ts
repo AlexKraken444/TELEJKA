@@ -106,8 +106,13 @@ test(
       200,
       "Existing hashes must migrate without resetting passwords",
     );
+    const acceptance={acceptedTerms:true,legalVersion:"1.1"};
+    for (const flags of [{},{...acceptance,acceptedTerms:false},{...acceptance,acceptedTerms:"true"},{...acceptance,legalVersion:"1.0"}]){
+      const denied=await request("auth/register","POST",{name:"Алиса",handle:"алиса",password:"test-password-123",...flags});
+      assert.equal(denied.status,400);
+    }
     for (const name of ["Алиса", "Борис", "Вера", "Глеб"]) {
-      const res = await request("auth/register", "POST", {
+      const res = await request("auth/register", "POST", {...acceptance,
         name,handle:name==="Борис"?"@КлонСиницыГигачад":name,
         password: "test-password-123",
         bio: "Тестовый профиль",
@@ -119,7 +124,8 @@ test(
       accounts.push({ id: res.body.id, cookie: res.cookie.split(";")[0] });
     }
     const [alice, bob, vera, outsider] = accounts;
-    assert.equal((await request('auth/register','POST',{name:'Занятый ник',handle:'клонсиницыгигачад',password:'test-password-123'})).status,409);
+    assert.equal((await db.query<{n:number}>("SELECT count(*)::int AS n FROM telejka_auth.registration_terms WHERE version='1.1' AND accepted_at IS NOT NULL")).rows[0].n,4);
+    assert.equal((await request('auth/register','POST',{...acceptance,name:'Занятый ник',handle:'клонсиницыгигачад',password:'test-password-123'})).status,409);
     assert.equal((await request('users?exact=1&q='+encodeURIComponent("дообновления"),'GET',undefined,alice.cookie)).body[0].name,"До обновления");
     const matchByMention=await request('users?exact=1&q='+encodeURIComponent("клонсиницыгигачад"),'GET',undefined,alice.cookie);
     assert.equal(matchByMention.body[0].id,bob.id);
@@ -202,7 +208,7 @@ test(
     assert.equal((await request('studio/unlock','POST',{password:'anything'},alice.cookie)).status,403);
 
     for (const name of [" АЛИСА ", "Алиса"]) {
-      const duplicate = await request("auth/register", "POST", {
+      const duplicate = await request("auth/register", "POST", {...acceptance,
         name,handle:"unique_name",
         password: "other-password-123",
       });
@@ -211,7 +217,7 @@ test(
     }
     assert.equal(
       (
-        await request("auth/register", "POST", {
+        await request("auth/register", "POST", {...acceptance,
           name: "алиса",handle:"unique_name",
           password: "test-password-123",
         })

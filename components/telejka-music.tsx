@@ -1,5 +1,5 @@
 "use client";
-import { LegalLinks } from "./legal-links";
+import { LegalLinks, RegistrationAgreement } from "./legal-links";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Pause, ChevronDown, Repeat1, ListMusic,
@@ -610,6 +610,7 @@ function MusicAuth({ onLogin }: { onLogin: () => Promise<void> }) {
   const [register, setRegister] = useState(false),
     [name, setName] = useState(""),
     [handle,setHandle]=useState(""),
+    [acceptedTerms,setAcceptedTerms]=useState(false),
     [password, setPassword] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -621,7 +622,7 @@ function MusicAuth({ onLogin }: { onLogin: () => Promise<void> }) {
           ? "auth/use-telejka"
           : "auth/" + (register ? "register" : "login"),
         "POST",
-        shared ? undefined : { name, handle, password, bio: "" },
+        shared ? undefined : { name, handle, ...(register ? {acceptedTerms,legalVersion:"1.1"} : {}), password, bio: "" },
       );
       await onLogin();
     } catch (e) {
@@ -669,12 +670,12 @@ function MusicAuth({ onLogin }: { onLogin: () => Promise<void> }) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-          <LegalLinks/>
-          <button disabled={busy}>
+          {register ? <RegistrationAgreement checked={acceptedTerms} onChange={setAcceptedTerms}/> : <LegalLinks/>}
+          <button disabled={busy || (register && !acceptedTerms)}>
             {busy ? "Подождите…" : register ? "Зарегистрироваться" : "Войти"}
           </button>
         </form>
-        <button onClick={() => setRegister(!register)}>
+        <button onClick={() => {setAcceptedTerms(false);setRegister(!register)}}>
           {register ? "Уже есть аккаунт" : "Создать новый аккаунт"}
         </button>
         <small>Новый аккаунт также работает в TELEJKA.</small>

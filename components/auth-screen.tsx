@@ -1,5 +1,5 @@
 "use client";
-import { LegalLinks } from "./legal-links";
+import { LegalLinks, RegistrationAgreement } from "./legal-links";
 
 import { useState, type FormEvent } from "react";
 import {
@@ -18,6 +18,7 @@ export function AuthScreen() {
   const [login, setLogin] = useState(false),
     [name, setName] = useState(""),
     [handle,setHandle]=useState(""),
+    [acceptedTerms,setAcceptedTerms]=useState(false),
     [password, setPassword] = useState(""),
     [bio, setBio] = useState(""),
     [avatar, setAvatar] = useState<string | null>(null),
@@ -30,7 +31,7 @@ export function AuthScreen() {
     setError("");
     try {
       await api(`auth/${login ? "login" : "register"}`, "POST", {
-        name, handle,
+        name, handle, ...(!login ? {acceptedTerms,legalVersion:"1.1"} : {}),
         password,
         bio,
         avatar,
@@ -53,7 +54,7 @@ export function AuthScreen() {
           <button
             className="text-button"
             onClick={() => {
-              setLogin(!login);
+              setAcceptedTerms(false);setLogin(!login);
               setError("");
             }}
           >
@@ -157,8 +158,8 @@ export function AuthScreen() {
                 {error}
               </p>
             )}
-            <LegalLinks/>
-            <button className="primary auth-submit" disabled={busy}>
+            {!login ? <RegistrationAgreement checked={acceptedTerms} onChange={setAcceptedTerms}/> : <LegalLinks/>}
+            <button className="primary auth-submit" disabled={busy || (!login && !acceptedTerms)}>
               {busy
                 ? "Секунду…"
                 : login

@@ -70,6 +70,9 @@ export function ensureDatabase() {
           END $handles$`;
           await tx`ALTER TABLE users ALTER COLUMN handle SET NOT NULL`;
         }
+        if((await tx`INSERT INTO telejka_migrations(name) VALUES('registration-terms-v1') ON CONFLICT DO NOTHING RETURNING name`).length){
+          await tx`CREATE TABLE telejka_auth.registration_terms(user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, version text NOT NULL, accepted_at timestamptz NOT NULL DEFAULT now())`;
+        }
         const [callsDone]=await tx`SELECT 1 FROM telejka_migrations WHERE name='voice-calls-v1'`;
         if(!callsDone){await tx.unsafe(await readFile(join(process.cwd(),'db','calls.sql'),'utf8'));await tx`INSERT INTO telejka_migrations(name) VALUES ('voice-calls-v1')`;}
         if((await tx`INSERT INTO telejka_migrations(name) VALUES('call-buffer-1') ON CONFLICT DO NOTHING RETURNING name`).length){

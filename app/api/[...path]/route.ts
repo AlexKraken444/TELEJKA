@@ -178,6 +178,9 @@ async function handle(
         req.headers.get("x-forwarded-for")?.split(",")[0] ??
         "local";
       await rateLimit(`register:${ip}`, 15, 3600);
+      if(input.acceptedTerms!==true)throw new ApiError(400,"Примите пользовательское соглашение и подтвердите ознакомление с политикой конфиденциальности.");
+      if(input.legalVersion!=="1.1")throw new ApiError(400,"Обновите страницу и ознакомьтесь с действующей редакцией документов.");
+      const legalVersion=input.legalVersion;
       const data = registerSchema.parse(input);
       const [taken] =
         await sql`SELECT 1 FROM users WHERE name_key=${nameKey(data.name)}`;
@@ -197,6 +200,7 @@ async function handle(
         const [created] =
           await tx`INSERT INTO users(handle,name,name_key,bio,avatar,color) VALUES (${data.handle},${data.name},${nameKey(data.name)},${data.bio},${avatar},${colors[randomInt(colors.length)]}) ON CONFLICT (handle) DO NOTHING RETURNING id,name,handle,bio,avatar,color`;
         if(!created)throw new ApiError(409,"Этот @ник уже занят. Выберите другой.");
+        await tx`INSERT INTO telejka_auth.registration_terms(user_id,version) VALUES (${created.id},${legalVersion})`;
         await tx`INSERT INTO telejka_auth.credentials(user_id,password_hash) VALUES (${created.id},${hash})`;
         return created;
       });
