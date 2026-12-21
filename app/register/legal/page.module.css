@@ -1,0 +1,68 @@
+.page {
+  max-width: 780px;
+  margin: auto;
+  padding: 32px clamp(18px, 5vw, 52px) 90px;
+  background: #fcfdf9;
+  color: #192419;
+  font:
+    16px/1.65 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.page header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.page h1,
+.page h2,
+.page h3 {
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  color: inherit;
+}
+.page h1 {
+  font-size: clamp(28px, 5vw, 40px);
+  margin: 38px 0 24px;
+}
+.page h2 {
+  font-size: 25px;
+  margin: 0 0 24px;
+}
+.page h3 {
+  font-size: 17px;
+  margin: 24px 0 6px;
+}
+.page p {
+  margin: 6px 0 14px;
+  color: inherit;
+}
+.page nav {
+  display: grid;
+  gap: 10px;
+  background: #edf5e6;
+  border-radius: 20px;
+  padding: 22px;
+}
+.page a {
+  color: #295e22;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.page section {
+  margin-top: 36px;
+  border-top: 1px solid #88998066;
+  padding-top: 28px;
+  scroll-margin-top: 12px;
+}
+:global([data-theme="dark"]) .page {
+  background: #121b16;
+  color: #edf5e9;
+}
+:global([data-theme="dark"]) .page nav {
+  background: #223429;
+}
+:global([data-theme="dark"]) .page a {
+  color: #b7e990;
+}

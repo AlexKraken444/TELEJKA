@@ -1,4 +1,5 @@
 "use client";
+import { LegalLinks } from "./legal-links";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Pause, ChevronDown, Repeat1, ListMusic,
@@ -668,6 +669,7 @@ function MusicAuth({ onLogin }: { onLogin: () => Promise<void> }) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
+          <LegalLinks/>
           <button disabled={busy}>
             {busy ? "Подождите…" : register ? "Зарегистрироваться" : "Войти"}
           </button>

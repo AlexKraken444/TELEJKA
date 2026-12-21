@@ -1,4 +1,5 @@
 "use client";
+import { LegalLinks } from "./legal-links";
 
 import { useState, type FormEvent } from "react";
 import {
@@ -156,6 +157,7 @@ export function AuthScreen() {
                 {error}
               </p>
             )}
+            <LegalLinks/>
             <button className="primary auth-submit" disabled={busy}>
               {busy
                 ? "Секунду…"

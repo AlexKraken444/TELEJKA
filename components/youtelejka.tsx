@@ -1,4 +1,5 @@
 "use client";
+import { LegalLinks } from "./legal-links";
 import { YouChannel, YouSubscriptions } from "./you-channel";
 import { YouPlayer, VideoUpload } from "./you-video-features";
 import { VIDEO_CATEGORIES } from "@/lib/video-details";
@@ -805,6 +806,7 @@ function YouAuth({ onLogin }: { onLogin: () => Promise<void> }) {
             onChange={(e) => setPassword(e.target.value)}
             autoComplete={register ? "new-password" : "current-password"}
           />
+          <LegalLinks/>
           <button disabled={busy}>
             {register ? "Создать аккаунт" : "Войти"}
           </button>

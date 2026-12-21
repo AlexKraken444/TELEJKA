@@ -1,4 +1,5 @@
 "use client";
+import { LegalLinks } from "./legal-links";
 import { VerificationRequest } from "./verification-request";
 import {CallProvider,CallButtons} from "./calls";
 import {MentionContext,RichText} from "./rich-text";
@@ -1031,7 +1032,7 @@ function Profile({
         <ProfileMusic userId={user.id} />
       </div>
       <FollowControl target={user.id} userId={user.id}/>{user.can_manage_verification&&<a className="secondary admin-link" href="/admin">Редактор сайта</a>}<GlassSettings/>
-      <PushSettings userId={user.id}/><BlockedUsers/>
+      <PushSettings userId={user.id}/><BlockedUsers/><LegalLinks/>
       <h3 className="profile-posts-title">Твои публикации</h3>
       <Feed user={user} onPerson={() => {}} mine />
     </>
